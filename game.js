@@ -14,41 +14,42 @@ const FONT = "Verdana, sans-serif";
 
 class KeepItCool extends Phaser.Scene {
 
-  constructor() {
-    super("KeepItCool");
+constructor() {
+  super("KeepItCool");
 
-    this.resetValues();
-  }
+  // These are visual references and must survive game resets.
+  this.rackDisplays = [];
+  this.rackBars = [];
 
-  resetValues() {
-    this.gameRunning = false;
-    this.gameFinished = false;
+  this.resetValues();
+}
 
-    this.timeRemaining = 60;
-    this.elapsedTime = 0;
-    this.score = 0;
+resetValues() {
+  this.gameRunning = false;
+  this.gameFinished = false;
 
-    this.pressure = 76;
+  this.timeRemaining = 60;
+  this.elapsedTime = 0;
+  this.score = 0;
 
-    this.temperatures = [62, 66, 64];
-    this.selectedRack = 0;
+  this.pressure = 76;
 
-    this.pumpCooldown = 0;
-    this.fanCooldown = 0;
+  this.temperatures = [62, 66, 64];
+  this.selectedRack = 0;
 
-    this.pumpBoost = 0;
-    this.fanBoost = 0;
+  this.pumpCooldown = 0;
+  this.fanCooldown = 0;
 
-    this.hotspotRack = -1;
-    this.hotspotRemaining = 0;
-    this.hotspotTimer = 8;
+  this.pumpBoost = 0;
+  this.fanBoost = 0;
 
-    this.messageRemaining = 0;
-    this.message = "";
+  this.hotspotRack = -1;
+  this.hotspotRemaining = 0;
+  this.hotspotTimer = 8;
 
-    this.rackDisplays = [];
-    this.rackBars = [];
-  }
+  this.messageRemaining = 0;
+  this.message = "";
+}
 
   // ==========================================
   // LOAD BACKGROUND
@@ -1072,184 +1073,226 @@ class KeepItCool extends Phaser.Scene {
   // START SCREEN
   // ==========================================
 
-  createStartScreen() {
+createStartScreen() {
 
-    this.startOverlay = this.add.container(
-      0,
-      0
-    ).setDepth(100);
+  this.startOverlay = this.add.container(
+    0,
+    0
+  ).setDepth(100);
 
-    const shade = this.add.rectangle(
-      GAME_WIDTH / 2,
-      GAME_HEIGHT / 2,
-      GAME_WIDTH,
-      GAME_HEIGHT,
-      0x06101b,
-      0.88
-    );
+  const shade = this.add.rectangle(
+    960,
+    540,
+    1920,
+    1080,
+    0x06101b,
+    0.91
+  );
 
-    const panel = this.add.rectangle(
-      GAME_WIDTH / 2,
-      GAME_HEIGHT / 2,
-      900,
-      650,
-      0x101E2C,
-      0.99
-    );
+  const panel = this.add.rectangle(
+    960,
+    540,
+    920,
+    760,
+    0x101E2C,
+    0.99
+  );
 
-    panel.setStrokeStyle(
-      3,
-      BLUE,
-      1
-    );
+  panel.setStrokeStyle(3, BLUE, 1);
 
-    const logo = this.add.text(
-      GAME_WIDTH / 2,
-      255,
-      "NMBTC",
-      {
-        fontFamily: FONT,
-        fontSize: "27px",
-        fontStyle: "bold",
-        color: "#AFC5D8",
-        letterSpacing: 3
+  // BRAND
+  const logo = this.add.text(
+    960,
+    235,
+    "NMBTC",
+    {
+      fontFamily: FONT,
+      fontSize: "23px",
+      fontStyle: "bold",
+      color: "#AFC5D8",
+      letterSpacing: 4
+    }
+  ).setOrigin(0.5);
+
+  // MAIN TITLE
+  const title = this.add.text(
+    960,
+    295,
+    "KEEP IT COOL",
+    {
+      fontFamily: FONT,
+      fontSize: "55px",
+      fontStyle: "bold",
+      color: WHITE
+    }
+  ).setOrigin(0.5);
+
+  const subtitle = this.add.text(
+    960,
+    355,
+    "AI DATA CENTER COOLING CHALLENGE",
+    {
+      fontFamily: FONT,
+      fontSize: "16px",
+      color: "#8FC2F1",
+      letterSpacing: 2
+    }
+  ).setOrigin(0.5);
+
+  // DIVIDER
+  const divider = this.add.rectangle(
+    960,
+    405,
+    680,
+    2,
+    BLUE,
+    1
+  );
+
+  // INSTRUCTIONS HEADING
+  const instructionsHeading = this.add.text(
+    620,
+    445,
+    "HOW TO PLAY",
+    {
+      fontFamily: FONT,
+      fontSize: "21px",
+      fontStyle: "bold",
+      color: WHITE,
+      letterSpacing: 1
+    }
+  ).setOrigin(0, 0.5);
+
+  // INSTRUCTIONS
+  const instructions = this.add.text(
+    620,
+    490,
+    "01   SELECT a server rack to monitor its temperature.\n\n" +
+    "02   ACTIVATE COOLING FANS to cool the selected rack.\n\n" +
+    "03   ACTIVATE CDU PUMP to restore system pressure.\n\n" +
+    "04   WATCH for hotspots and rising temperatures.",
+    {
+      fontFamily: FONT,
+      fontSize: "17px",
+      color: "#D5E1EC",
+      lineSpacing: 5,
+      wordWrap: {
+        width: 680
       }
-    ).setOrigin(0.5);
+    }
+  ).setOrigin(0, 0);
 
-    const title = this.add.text(
-      GAME_WIDTH / 2,
-      325,
-      "KEEP IT COOL",
-      {
-        fontFamily: FONT,
-        fontSize: "58px",
-        fontStyle: "bold",
-        color: WHITE
-      }
-    ).setOrigin(0.5);
+  // OBJECTIVE
+  const objectivePanel = this.add.rectangle(
+    960,
+    720,
+    680,
+    62,
+    0x153657,
+    1
+  );
 
-    const description = this.add.text(
-      GAME_WIDTH / 2,
-      400,
-      "Your AI data center is heating up.\nKeep all three server racks cool for 60 seconds.",
-      {
-        fontFamily: FONT,
-        fontSize: "20px",
-        color: "#D3E0EC",
-        align: "center",
-        lineSpacing: 12
-      }
-    ).setOrigin(0.5);
+  objectivePanel.setStrokeStyle(
+    1,
+    BLUE,
+    1
+  );
 
-    const instructions = this.add.text(
-      GAME_WIDTH / 2,
-      515,
-      "1. SELECT a server rack to monitor it.\n\n" +
-      "2. ACTIVATE COOLING FANS to cool that rack.\n\n" +
-      "3. ACTIVATE CDU PUMP to restore system pressure.\n\n" +
-      "4. WATCH for hotspots and rising temperatures.",
-      {
-        fontFamily: FONT,
-        fontSize: "18px",
-        color: WHITE,
-        align: "left",
-        lineSpacing: 7
-      }
-    ).setOrigin(0.5);
+  const objective = this.add.text(
+    960,
+    720,
+    "KEEP ALL THREE SERVER RACKS BELOW 100°C",
+    {
+      fontFamily: FONT,
+      fontSize: "17px",
+      fontStyle: "bold",
+      color: "#FFFFFF"
+    }
+  ).setOrigin(0.5);
 
-    const objective = this.add.text(
-      GAME_WIDTH / 2,
-      655,
-      "Don't let any rack reach 100°C!",
-      {
-        fontFamily: FONT,
-        fontSize: "19px",
-        fontStyle: "bold",
-        color: "#8FC2F1"
-      }
-    ).setOrigin(0.5);
+  // START BUTTON
+  const startButton = this.add.rectangle(
+    960,
+    820,
+    360,
+    76,
+    BLUE,
+    1
+  );
 
-    const startButton = this.add.rectangle(
-      GAME_WIDTH / 2,
-      755,
-      360,
-      76,
-      BLUE,
-      1
-    );
+  startButton.setStrokeStyle(
+    2,
+    0x78A9DC,
+    1
+  );
 
-    startButton.setStrokeStyle(
-      2,
-      0x78A9DC,
-      1
-    );
+  startButton.setInteractive({
+    useHandCursor: true
+  });
 
-    startButton.setInteractive({
-      useHandCursor: true
-    });
+  const startText = this.add.text(
+    960,
+    820,
+    "START CHALLENGE",
+    {
+      fontFamily: FONT,
+      fontSize: "23px",
+      fontStyle: "bold",
+      color: WHITE
+    }
+  ).setOrigin(0.5);
 
-    const startText = this.add.text(
-      GAME_WIDTH / 2,
-      755,
-      "START CHALLENGE",
-      {
-        fontFamily: FONT,
-        fontSize: "23px",
-        fontStyle: "bold",
-        color: WHITE
-      }
-    ).setOrigin(0.5);
+  startButton.on("pointerover", () => {
+    startButton.setFillStyle(0x1768BB, 1);
+  });
 
-    startButton.on("pointerover", () => {
-      startButton.setFillStyle(
-        0x1768BB,
-        1
-      );
-    });
+  startButton.on("pointerout", () => {
+    startButton.setFillStyle(BLUE, 1);
+  });
 
-    startButton.on("pointerout", () => {
-      startButton.setFillStyle(
-        BLUE,
-        1
-      );
-    });
+  startButton.on("pointerdown", () => {
+    this.startGame();
+  });
 
-    startButton.on("pointerdown", () => {
-      this.startGame();
-    });
-
-    this.startOverlay.add([
-      shade,
-      panel,
-      logo,
-      title,
-      description,
-      instructions,
-      objective,
-      startButton,
-      startText
-    ]);
-  }
-
+  this.startOverlay.add([
+    shade,
+    panel,
+    logo,
+    title,
+    subtitle,
+    divider,
+    instructionsHeading,
+    instructions,
+    objectivePanel,
+    objective,
+    startButton,
+    startText
+  ]);
+}
   // ==========================================
   // START GAME
   // ==========================================
 
-  startGame() {
+startGame() {
 
+  if (this.gameRunning) return;
+
+  if (this.startOverlay) {
     this.startOverlay.destroy();
-
-    this.resetValues();
-
-    this.gameRunning = true;
-
-    this.updateInterface();
-
-    this.messageText.setText(
-      "SELECT A SERVER RACK TO DIRECT COOLING"
-    );
+    this.startOverlay = null;
   }
 
+  // Reset gameplay values without destroying the rack displays.
+  this.resetValues();
+
+  this.gameRunning = true;
+
+  this.updateInterface();
+
+  this.messageText.setText(
+    "SELECT A SERVER RACK TO DIRECT COOLING"
+  );
+}
   // ==========================================
   // END SCREEN
   // ==========================================
