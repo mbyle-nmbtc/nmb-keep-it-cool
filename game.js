@@ -747,6 +747,10 @@ const startButton = this.add.rectangle(
     this.gameActive = false;
     this.buttonHeld = false;
 
+    if (this.buttonHitArea) {
+  this.buttonHitArea.disableInteractive();
+}
+
     const survived = Math.floor(this.elapsed);
 
     this.endOverlay = this.add.container(0, 0)
