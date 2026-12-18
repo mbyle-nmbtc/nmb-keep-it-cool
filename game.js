@@ -1287,15 +1287,15 @@ class KeepItCool extends Phaser.Scene {
       });
     });
 
-    // Backspace
-    this.createKeyboardKey(
-      960 + 250,
-      854,
-      112,
-      keyHeight,
-      "DELETE",
-      () => this.deleteInitial()
-    );
+// Backspace
+this.createKeyboardKey(
+  1300,
+  854,
+  112,
+  keyHeight,
+  "DELETE",
+  () => this.deleteInitial()
+);
 
     // Submit score
     this.submitScoreButton = this.add.rectangle(
