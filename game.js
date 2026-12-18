@@ -1,7 +1,7 @@
 
 // ==========================================
-// NMB KEEP IT COOL
-// Stage 1 - Isometric Data Center Gameplay
+// NMBTC KEEP IT COOL
+// AI Data Center Cooling Challenge
 // ==========================================
 
 const GAME_WIDTH = 1920;
@@ -10,45 +10,40 @@ const GAME_HEIGHT = 1080;
 const BLUE = 0x004EA8;
 const BLUE_HEX = "#004EA8";
 const WHITE = "#FFFFFF";
-const LIGHT_BLUE = "#58AAFF";
-const DARK = "#101820";
 const FONT = "Verdana, sans-serif";
 
 class KeepItCool extends Phaser.Scene {
 
   constructor() {
     super("KeepItCool");
+
+    this.gameRunning = false;
+    this.gameFinished = false;
+
+    this.timeRemaining = 60;
+    this.score = 0;
+    this.pressure = 68;
+
+    this.temperatures = [66, 70, 68];
+
+    this.pumpCooldown = 0;
+    this.fanCooldown = 0;
+
+    this.pumpBoost = 0;
+    this.fanBoost = 0;
+
+    this.rackDisplays = [];
+    this.rackBars = [];
   }
+
   preload() {
     this.load.image(
       "dataCenter",
       "a_crisp_cinematic_isometric_3d_rendered_industria.png"
     );
   }
+
   create() {
-    this.gameState = "start";
-    this.timeRemaining = 60;
-    this.score = 0;
-    this.elapsed = 0;
-    this.pumpActive = false;
-    this.fansActive = false;
-    this.rackTemperatures = [62, 68, 64];
-    this.pressure = 72;
-    this.lastSecond = 0;
-    this.lastScoreUpdate = 0;
-
-    this.createBackground();
-    this.createHeader();
-    this.createRackDisplays();
-    this.createPressureDisplay();
-    this.createControls();
-    this.createStartScreen();
-    this.createGameOverScreen();
-
-    this.showStartScreen();
-  }
-
-  createBackground() {
     this.background = this.add.image(
       GAME_WIDTH / 2,
       GAME_HEIGHT / 2,
@@ -56,388 +51,686 @@ class KeepItCool extends Phaser.Scene {
     );
 
     this.background.setDisplaySize(GAME_WIDTH, GAME_HEIGHT);
-    this.background.setDepth(0);
 
-    // Darken the environment slightly for readable interface elements.
-    this.add.rectangle(
+    this.backgroundOverlay = this.add.rectangle(
       GAME_WIDTH / 2,
       GAME_HEIGHT / 2,
       GAME_WIDTH,
       GAME_HEIGHT,
-      0x07111e,
-      0.13
-    ).setDepth(1);
+      0x07111d,
+      0.36
+    );
+
+    this.createHeader();
+    this.createRackDisplays();
+    this.createPressureDisplay();
+    this.createControls();
+    this.createStartScreen();
+
+    this.updateInterface();
   }
+
+  update(time, delta) {
+    if (!this.gameRunning || this.gameFinished) return;
+
+    const dt = delta / 1000;
+
+    this.timeRemaining -= dt;
+    this.pumpCooldown = Math.max(0, this.pumpCooldown - dt);
+    this.fanCooldown = Math.max(0, this.fanCooldown - dt);
+    this.pumpBoost = Math.max(0, this.pumpBoost - dt);
+    this.fanBoost = Math.max(0, this.fanBoost - dt);
+
+    // Cooling-loop pressure gradually decreases.
+    this.pressure = Math.max(25, this.pressure - 0.22 * dt);
+
+    // Base heat buildup.
+    let coolingRate = 0;
+
+    if (this.pressure >= 60) {
+      coolingRate = 0.18;
+    } else if (this.pressure >= 45) {
+      coolingRate = 0.06;
+    }
+
+    // Active pump temporarily improves liquid cooling.
+    if (this.pumpBoost > 0) {
+      coolingRate += 0.30;
+    }
+
+    // Active fans provide additional cooling.
+    if (this.fanBoost > 0) {
+      coolingRate += 0.65;
+    }
+
+    this.temperatures = this.temperatures.map(temp => {
+      return temp + (0.36 - coolingRate) * dt;
+    });
+
+    // Survival score.
+    this.score += Math.floor(10 * dt);
+
+    this.updateInterface();
+
+    if (this.temperatures.some(temp => temp >= 100)) {
+      this.endGame(false);
+      return;
+    }
+
+    if (this.timeRemaining <= 0) {
+      this.timeRemaining = 0;
+      this.endGame(true);
+    }
+  }
+
+  // ==========================================
+  // HEADER
+  // ==========================================
 
   createHeader() {
     this.add.rectangle(
       GAME_WIDTH / 2,
-      75,
+      66,
       GAME_WIDTH,
-      150,
-      0x07111e,
-      0.91
-    ).setDepth(2);
+      132,
+      0x07111d,
+      0.88
+    );
 
     this.add.rectangle(
-      GAME_WIDTH / 2,
-      149,
+      0,
+      130,
       GAME_WIDTH,
       3,
-      BLUE
-    ).setDepth(3);
+      BLUE,
+      1
+    ).setOrigin(0, 0.5);
 
-    this.add.text(65, 35, "NMB", {
+    this.add.text(72, 37, "NMBTC", {
       fontFamily: FONT,
-      fontSize: "64px",
+      fontSize: "46px",
       fontStyle: "bold",
       color: WHITE
-    }).setDepth(4);
+    });
 
-    this.add.rectangle(360, 75, 3, 95, BLUE).setDepth(4);
-
-    this.add.text(420, 25, "KEEP IT COOL", {
+    this.add.text(76, 91, "PRECISION COMPONENTS", {
       fontFamily: FONT,
-      fontSize: "55px",
-      fontStyle: "bold",
-      color: WHITE
-    }).setDepth(4);
-
-    this.add.text(425, 91, "KEEP THE AI DATA CENTER RUNNING", {
-      fontFamily: FONT,
-      fontSize: "19px",
-      color: "#C5D5E5",
+      fontSize: "15px",
+      color: "#AAB8C7",
       letterSpacing: 2
-    }).setDepth(4);
+    });
 
-    this.timerText = this.add.text(1430, 36, "60", {
+    this.add.text(960, 43, "KEEP IT COOL", {
       fontFamily: FONT,
-      fontSize: "60px",
+      fontSize: "36px",
       fontStyle: "bold",
       color: WHITE
-    }).setOrigin(0.5, 0).setDepth(4);
+    }).setOrigin(0.5, 0);
 
-    this.add.text(1430, 103, "SECONDS", {
+    this.add.text(960, 91, "AI DATA CENTER COOLING CHALLENGE", {
       fontFamily: FONT,
       fontSize: "16px",
-      color: LIGHT_BLUE
-    }).setOrigin(0.5).setDepth(4);
+      color: "#B8C8D8",
+      letterSpacing: 2
+    }).setOrigin(0.5, 0);
 
-    this.add.rectangle(1555, 75, 2, 90, 0x55718e).setDepth(4);
-
-    this.add.text(1690, 43, "SCORE", {
+    this.timerText = this.add.text(1770, 42, "60", {
       fontFamily: FONT,
-      fontSize: "19px",
-      fontStyle: "bold",
-      color: LIGHT_BLUE
-    }).setOrigin(0.5).setDepth(4);
-
-    this.scoreText = this.add.text(1690, 76, "0", {
-      fontFamily: FONT,
-      fontSize: "43px",
+      fontSize: "48px",
       fontStyle: "bold",
       color: WHITE
-    }).setOrigin(0.5).setDepth(4);
+    }).setOrigin(1, 0);
+
+    this.add.text(1770, 96, "SECONDS LEFT", {
+      fontFamily: FONT,
+      fontSize: "14px",
+      color: "#B8C8D8"
+    }).setOrigin(1, 0);
   }
 
+  // ==========================================
+  // SERVER RACK TEMPERATURE DISPLAYS
+  // ==========================================
+
   createRackDisplays() {
-    // Positions are aligned over the three central server racks.
-    this.rackPositions = [
-      { x: 690, y: 390 },
-      { x: 970, y: 425 },
-      { x: 1245, y: 475 }
+    const rackNames = [
+      "SERVER RACK 01",
+      "SERVER RACK 02",
+      "SERVER RACK 03"
     ];
 
-    this.rackUI = [];
+    const startX = 72;
+    const cardY = 790;
+    const cardWidth = 390;
+    const cardHeight = 180;
+    const gap = 24;
 
-    this.rackPositions.forEach((position, index) => {
-      const panel = this.add.container(position.x, position.y)
-        .setDepth(8);
+    rackNames.forEach((name, i) => {
+      const x = startX + i * (cardWidth + gap);
 
-      const background = this.add.rectangle(
-        0, 0, 174, 82, 0x071a30, 0.94
+      const panel = this.add.rectangle(
+        x + cardWidth / 2,
+        cardY + cardHeight / 2,
+        cardWidth,
+        cardHeight,
+        0x07111d,
+        0.91
       );
 
-      background.setStrokeStyle(3, BLUE, 1);
+      panel.setStrokeStyle(2, 0x52718f, 0.7);
 
-      const label = this.add.text(0, -25, `RACK 0${index + 1}`, {
+      this.add.text(x + 24, cardY + 20, name, {
         fontFamily: FONT,
-        fontSize: "14px",
+        fontSize: "19px",
         fontStyle: "bold",
-        color: "#B9D8F5"
-      }).setOrigin(0.5);
+        color: WHITE
+      });
 
-      const temperature = this.add.text(0, 5, "62°C", {
-        fontFamily: FONT,
-        fontSize: "31px",
-        fontStyle: "bold",
-        color: LIGHT_BLUE
-      }).setOrigin(0.5);
+      const tempText = this.add.text(
+        x + cardWidth - 24,
+        cardY + 18,
+        "68°C",
+        {
+          fontFamily: FONT,
+          fontSize: "30px",
+          fontStyle: "bold",
+          color: WHITE
+        }
+      ).setOrigin(1, 0);
 
       const barBackground = this.add.rectangle(
-        0, 34, 130, 7, 0x43566b
-      );
-
-      const bar = this.add.rectangle(
-        -65, 34, 65, 7, BLUE
+        x + 24,
+        cardY + 91,
+        cardWidth - 48,
+        18,
+        0x26384b
       ).setOrigin(0, 0.5);
 
-      panel.add([
-        background,
-        label,
-        temperature,
-        barBackground,
-        bar
-      ]);
+      const bar = this.add.rectangle(
+        x + 24,
+        cardY + 91,
+        1,
+        18,
+        BLUE
+      ).setOrigin(0, 0.5);
 
-      this.rackUI.push({
-        panel,
-        background,
-        temperature,
-        bar
+      const statusText = this.add.text(
+        x + 24,
+        cardY + 123,
+        "TEMPERATURE NORMAL",
+        {
+          fontFamily: FONT,
+          fontSize: "14px",
+          color: "#AFC5D8"
+        }
+      );
+
+      this.rackDisplays.push({
+        tempText,
+        statusText
+      });
+
+      this.rackBars.push({
+        bar,
+        maxWidth: cardWidth - 48
       });
     });
   }
 
+  // ==========================================
+  // CDU PRESSURE DISPLAY
+  // ==========================================
+
   createPressureDisplay() {
-    this.pressurePanel = this.add.container(1540, 790)
-      .setDepth(10);
+    const x = 1370;
+    const y = 790;
+    const width = 478;
+    const height = 180;
 
     const panel = this.add.rectangle(
-      0, 0, 300, 130, 0x071a30, 0.94
-    );
-    panel.setStrokeStyle(3, BLUE, 1);
-
-    const title = this.add.text(-125, -42, "CDU PRESSURE", {
-      fontFamily: FONT,
-      fontSize: "16px",
-      fontStyle: "bold",
-      color: "#C5D5E5"
-    });
-
-    this.pressureValue = this.add.text(-125, -4, "72 PSI", {
-      fontFamily: FONT,
-      fontSize: "39px",
-      fontStyle: "bold",
-      color: LIGHT_BLUE
-    });
-
-    this.pressureStatus = this.add.text(-125, 43, "SYSTEM NORMAL", {
-      fontFamily: FONT,
-      fontSize: "13px",
-      fontStyle: "bold",
-      color: "#64D99B"
-    });
-
-    this.pressurePanel.add([
-      panel,
-      title,
-      this.pressureValue,
-      this.pressureStatus
-    ]);
-  }
-
-  createControls() {
-    this.pumpButton = this.createButton(
-      820,
-      910,
-      300,
-      112,
-      "ACTIVATE CDU PUMP",
-      "waves"
+      x + width / 2,
+      y + height / 2,
+      width,
+      height,
+      0x07111d,
+      0.91
     );
 
-    this.fanButton = this.createButton(
-      1150,
-      910,
-      300,
-      112,
-      "ACTIVATE COOLING FANS",
-      "fan"
-    );
+    panel.setStrokeStyle(2, 0x52718f, 0.7);
 
-    this.pumpButton.on("pointerdown", () => {
-      if (this.gameState !== "playing") return;
-      this.activatePump();
+    this.add.text(x + 26, y + 20, "CDU COOLING LOOP", {
+      fontFamily: FONT,
+      fontSize: "19px",
+      fontStyle: "bold",
+      color: WHITE
     });
 
-    this.fanButton.on("pointerdown", () => {
-      if (this.gameState !== "playing") return;
-      this.activateFans();
-    });
-
-    this.controlHint = this.add.text(
-      GAME_WIDTH / 2,
-      1000,
-      "ACTIVATE COOLING SYSTEMS TO KEEP SERVER TEMPERATURES UNDER CONTROL",
+    this.pressureText = this.add.text(
+      x + 26,
+      y + 58,
+      "68 PSI",
       {
         fontFamily: FONT,
-        fontSize: "16px",
-        fontStyle: "bold",
-        color: WHITE,
-        align: "center",
-        letterSpacing: 1
-      }
-    ).setOrigin(0.5).setDepth(12);
-  }
-
-  createButton(x, y, width, height, label, type) {
-    const container = this.add.container(x, y).setDepth(12);
-
-    const shadow = this.add.rectangle(
-      0, 6, width, height, 0x000000, 0.5
-    ).setOrigin(0.5);
-
-    const background = this.add.rectangle(
-      0, 0, width, height, BLUE, 1
-    ).setOrigin(0.5);
-
-    background.setStrokeStyle(3, 0x63B4FF, 1);
-
-    const icon = this.add.text(
-      0, -25,
-      type === "waves" ? "≋" : "✣",
-      {
-        fontFamily: FONT,
-        fontSize: "37px",
+        fontSize: "38px",
         fontStyle: "bold",
         color: WHITE
       }
-    ).setOrigin(0.5);
+    );
 
-    const text = this.add.text(0, 25, label, {
+    this.pressureStatus = this.add.text(
+      x + width - 26,
+      y + 76,
+      "NORMAL PRESSURE",
+      {
+        fontFamily: FONT,
+        fontSize: "14px",
+        color: "#AFC5D8"
+      }
+    ).setOrigin(1, 0.5);
+
+    this.pressureBarBackground = this.add.rectangle(
+      x + 26,
+      y + 132,
+      width - 52,
+      18,
+      0x26384b
+    ).setOrigin(0, 0.5);
+
+    this.pressureBar = this.add.rectangle(
+      x + 26,
+      y + 132,
+      1,
+      18,
+      BLUE
+    ).setOrigin(0, 0.5);
+
+    this.pressureBarMaxWidth = width - 52;
+  }
+
+  // ==========================================
+  // BUTTONS
+  // ==========================================
+
+  createControls() {
+    this.add.text(960, 704, "COOLING SYSTEM CONTROLS", {
       fontFamily: FONT,
       fontSize: "18px",
       fontStyle: "bold",
       color: WHITE,
-      align: "center",
-      wordWrap: { width: width - 20 }
+      letterSpacing: 2
     }).setOrigin(0.5);
 
-    container.add([shadow, background, icon, text]);
-
-    container.setSize(width, height);
-    container.setInteractive(
-      new Phaser.Geom.Rectangle(
-        -width / 2,
-        -height / 2,
-        width,
-        height
-      ),
-      Phaser.Geom.Rectangle.Contains
+    this.pumpButton = this.createButton(
+      1090,
+      862,
+      420,
+      104,
+      "ACTIVATE CDU PUMP",
+      "RESTORE COOLANT PRESSURE",
+      () => this.activatePump()
     );
 
-    container.background = background;
-    container.label = text;
+    this.fanButton = this.createButton(
+      1090,
+      988,
+      420,
+      82,
+      "ACTIVATE COOLING FANS",
+      "QUICK TEMPERATURE REDUCTION",
+      () => this.activateFans()
+    );
 
-    container.on("pointerover", () => {
-      if (this.gameState === "playing") {
-        background.setFillStyle(0x086BC4);
+    this.add.text(960, 1028, "KEEP ALL SERVER RACKS BELOW 100°C", {
+      fontFamily: FONT,
+      fontSize: "14px",
+      fontStyle: "bold",
+      color: "#C7D7E6"
+    }).setOrigin(0.5);
+  }
+
+  createButton(x, y, width, height, title, subtitle, callback) {
+    const container = this.add.container(x, y).setDepth(20);
+
+    const shadow = this.add.rectangle(
+      0,
+      6,
+      width,
+      height,
+      0x000000,
+      0.35
+    );
+
+    const background = this.add.rectangle(
+      0,
+      0,
+      width,
+      height,
+      BLUE,
+      1
+    );
+
+    background.setStrokeStyle(2, 0x78A9DC, 1);
+
+    const titleText = this.add.text(0, -12, title, {
+      fontFamily: FONT,
+      fontSize: "21px",
+      fontStyle: "bold",
+      color: WHITE
+    }).setOrigin(0.5);
+
+    const subtitleText = this.add.text(0, 20, subtitle, {
+      fontFamily: FONT,
+      fontSize: "12px",
+      color: "#D8E9FA"
+    }).setOrigin(0.5);
+
+    container.add([
+      shadow,
+      background,
+      titleText,
+      subtitleText
+    ]);
+
+    // IMPORTANT:
+    // The visible rectangle itself is interactive.
+    // This keeps the hitbox aligned with the actual button.
+    background.setInteractive();
+
+    background.on("pointerdown", () => {
+      if (!this.gameRunning || this.gameFinished) return;
+
+      callback();
+    });
+
+    background.on("pointerover", () => {
+      if (!this.gameRunning || this.gameFinished) return;
+
+      background.setFillStyle(0x1768BB, 1);
+      container.setScale(1.025);
+    });
+
+    background.on("pointerout", () => {
+      background.setFillStyle(BLUE, 1);
+      container.setScale(1);
+    });
+
+    return {
+      container,
+      background,
+      titleText,
+      subtitleText
+    };
+  }
+
+  // ==========================================
+  // GAME ACTIONS
+  // ==========================================
+
+  activatePump() {
+    if (this.pumpCooldown > 0) return;
+
+    // Restore cooling-loop pressure.
+    this.pressure = Math.min(95, this.pressure + 17);
+
+    // Immediate cooling effect.
+    this.temperatures = this.temperatures.map(temp => {
+      return Math.max(35, temp - 2.5);
+    });
+
+    // Temporary additional liquid-cooling performance.
+    this.pumpBoost = 5;
+
+    this.pumpCooldown = 3.5;
+    this.score += 50;
+
+    this.updateInterface();
+  }
+
+  activateFans() {
+    if (this.fanCooldown > 0) return;
+
+    // Immediate temperature reduction.
+    this.temperatures = this.temperatures.map(temp => {
+      return Math.max(35, temp - 5);
+    });
+
+    // Temporary additional airflow cooling.
+    this.fanBoost = 3.5;
+
+    this.fanCooldown = 4;
+    this.score += 50;
+
+    this.updateInterface();
+  }
+
+  // ==========================================
+  // INTERFACE UPDATES
+  // ==========================================
+
+  updateInterface() {
+    this.timerText.setText(
+      Math.ceil(this.timeRemaining).toString()
+    );
+
+    this.timerText.setColor(
+      this.timeRemaining <= 10 ? "#FF7777" : WHITE
+    );
+
+    this.temperatures.forEach((temp, i) => {
+      const rounded = Math.round(temp);
+
+      this.rackDisplays[i].tempText.setText(
+        rounded + "°C"
+      );
+
+      const percentage = Phaser.Math.Clamp(
+        temp / 100,
+        0,
+        1
+      );
+
+      this.rackBars[i].bar.width =
+        this.rackBars[i].maxWidth * percentage;
+
+      if (temp >= 90) {
+        this.rackDisplays[i].tempText.setColor("#FF7777");
+        this.rackDisplays[i].statusText.setText("CRITICAL TEMPERATURE");
+        this.rackDisplays[i].statusText.setColor("#FF7777");
+        this.rackBars[i].bar.setFillStyle(0xD94B4B);
+      } else if (temp >= 80) {
+        this.rackDisplays[i].tempText.setColor("#FFD27A");
+        this.rackDisplays[i].statusText.setText("TEMPERATURE RISING");
+        this.rackDisplays[i].statusText.setColor("#FFD27A");
+        this.rackBars[i].bar.setFillStyle(0xD69B35);
+      } else {
+        this.rackDisplays[i].tempText.setColor(WHITE);
+        this.rackDisplays[i].statusText.setText("TEMPERATURE NORMAL");
+        this.rackDisplays[i].statusText.setColor("#AFC5D8");
+        this.rackBars[i].bar.setFillStyle(BLUE);
       }
     });
 
-    container.on("pointerout", () => {
-      background.setFillStyle(BLUE);
-    });
+    this.pressureText.setText(
+      Math.round(this.pressure) + " PSI"
+    );
 
-    container.on("pointerdown", () => {
-      background.setFillStyle(0x003B78);
-    });
+    this.pressureBar.width =
+      this.pressureBarMaxWidth *
+      Phaser.Math.Clamp(this.pressure / 100, 0, 1);
 
-    container.on("pointerup", () => {
-      background.setFillStyle(BLUE);
-    });
+    if (this.pressure < 45) {
+      this.pressureStatus.setText("LOW PRESSURE");
+      this.pressureStatus.setColor("#FF7777");
+      this.pressureBar.setFillStyle(0xD94B4B);
+    } else if (this.pressure < 60) {
+      this.pressureStatus.setText("PRESSURE DROPPING");
+      this.pressureStatus.setColor("#FFD27A");
+      this.pressureBar.setFillStyle(0xD69B35);
+    } else {
+      this.pressureStatus.setText("NORMAL PRESSURE");
+      this.pressureStatus.setColor("#AFC5D8");
+      this.pressureBar.setFillStyle(BLUE);
+    }
 
-    return container;
+    this.updateButtonState(
+      this.pumpButton,
+      this.pumpCooldown,
+      "ACTIVATE CDU PUMP",
+      "RESTORE COOLANT PRESSURE"
+    );
+
+    this.updateButtonState(
+      this.fanButton,
+      this.fanCooldown,
+      "ACTIVATE COOLING FANS",
+      "QUICK TEMPERATURE REDUCTION"
+    );
   }
 
+  updateButtonState(button, cooldown, title, subtitle) {
+    if (cooldown > 0) {
+      button.background.setFillStyle(0x34485C, 1);
+      button.titleText.setText(title);
+      button.subtitleText.setText(
+        "READY IN " + cooldown.toFixed(1) + " SEC"
+      );
+    } else {
+      button.background.setFillStyle(BLUE, 1);
+      button.titleText.setText(title);
+      button.subtitleText.setText(subtitle);
+    }
+  }
+
+  // ==========================================
+  // START SCREEN
+  // ==========================================
+
   createStartScreen() {
-    this.startOverlay = this.add.container(0, 0).setDepth(30);
+    this.startOverlay = this.add.container(0, 0).setDepth(100);
 
     const shade = this.add.rectangle(
       GAME_WIDTH / 2,
       GAME_HEIGHT / 2,
       GAME_WIDTH,
       GAME_HEIGHT,
-      0x06101d,
-      0.78
+      0x06101b,
+      0.84
     );
 
     const panel = this.add.rectangle(
       GAME_WIDTH / 2,
-      520,
-      760,
-      410,
-      0x0D2035,
-      0.97
+      GAME_HEIGHT / 2,
+      900,
+      620,
+      0x101E2C,
+      0.98
     );
-    panel.setStrokeStyle(3, BLUE);
+
+    panel.setStrokeStyle(3, BLUE, 1);
+
+    const logo = this.add.text(
+      GAME_WIDTH / 2,
+      280,
+      "NMBTC",
+      {
+        fontFamily: FONT,
+        fontSize: "27px",
+        fontStyle: "bold",
+        color: "#AFC5D8",
+        letterSpacing: 3
+      }
+    ).setOrigin(0.5);
 
     const title = this.add.text(
       GAME_WIDTH / 2,
-      365,
+      350,
       "KEEP IT COOL",
       {
         fontFamily: FONT,
-        fontSize: "66px",
+        fontSize: "58px",
         fontStyle: "bold",
         color: WHITE
       }
     ).setOrigin(0.5);
 
-    const subtitle = this.add.text(
+    const description = this.add.text(
       GAME_WIDTH / 2,
-      450,
-      "THE AI DATA CENTER NEEDS YOU",
+      420,
+      "Your AI data center is heating up.\nKeep the cooling system running for 60 seconds.",
       {
         fontFamily: FONT,
-        fontSize: "23px",
-        fontStyle: "bold",
-        color: LIGHT_BLUE
+        fontSize: "21px",
+        color: "#D3E0EC",
+        align: "center",
+        lineSpacing: 12
       }
     ).setOrigin(0.5);
 
-    const instructions = this.add.text(
+    const pumpInstructions = this.add.text(
       GAME_WIDTH / 2,
-      535,
-      "Server temperatures are rising!\n\nActivate the CDU pump and cooling fans\nto keep the data center running.",
+      515,
+      "CDU PUMP  —  Restores liquid-cooling pressure",
       {
         fontFamily: FONT,
-        fontSize: "20px",
-        color: WHITE,
-        align: "center",
-        lineSpacing: 10
+        fontSize: "18px",
+        fontStyle: "bold",
+        color: "#FFFFFF"
+      }
+    ).setOrigin(0.5);
+
+    const fanInstructions = this.add.text(
+      GAME_WIDTH / 2,
+      558,
+      "COOLING FANS  —  Quickly reduces rack temperatures",
+      {
+        fontFamily: FONT,
+        fontSize: "18px",
+        fontStyle: "bold",
+        color: "#FFFFFF"
+      }
+    ).setOrigin(0.5);
+
+    const objective = this.add.text(
+      GAME_WIDTH / 2,
+      620,
+      "Keep all three server racks below 100°C to win.",
+      {
+        fontFamily: FONT,
+        fontSize: "18px",
+        color: "#8FC2F1"
       }
     ).setOrigin(0.5);
 
     const startButton = this.add.rectangle(
       GAME_WIDTH / 2,
-      690,
-      320,
-      82,
-      BLUE
-    ).setInteractive({ useHandCursor: true });
+      730,
+      360,
+      76,
+      BLUE,
+      1
+    );
 
-    startButton.setStrokeStyle(2, 0x69B7FF);
+    startButton.setStrokeStyle(2, 0x78A9DC, 1);
+    startButton.setInteractive();
 
     const startText = this.add.text(
       GAME_WIDTH / 2,
-      690,
-      "START GAME",
+      730,
+      "START CHALLENGE",
       {
         fontFamily: FONT,
-        fontSize: "25px",
+        fontSize: "23px",
         fontStyle: "bold",
         color: WHITE
       }
     ).setOrigin(0.5);
 
     startButton.on("pointerover", () => {
-      startButton.setFillStyle(0x086BC4);
+      startButton.setFillStyle(0x1768BB, 1);
     });
 
     startButton.on("pointerout", () => {
-      startButton.setFillStyle(BLUE);
+      startButton.setFillStyle(BLUE, 1);
     });
 
     startButton.on("pointerdown", () => {
@@ -447,344 +740,208 @@ class KeepItCool extends Phaser.Scene {
     this.startOverlay.add([
       shade,
       panel,
+      logo,
       title,
-      subtitle,
-      instructions,
+      description,
+      pumpInstructions,
+      fanInstructions,
+      objective,
       startButton,
       startText
     ]);
   }
 
-  createGameOverScreen() {
-    this.gameOverOverlay = this.add.container(0, 0)
-      .setDepth(40);
+  startGame() {
+    this.startOverlay.destroy();
+
+    this.gameRunning = true;
+    this.gameFinished = false;
+
+    this.timeRemaining = 60;
+    this.score = 0;
+    this.pressure = 68;
+    this.temperatures = [66, 70, 68];
+
+    this.pumpCooldown = 0;
+    this.fanCooldown = 0;
+    this.pumpBoost = 0;
+    this.fanBoost = 0;
+
+    this.updateInterface();
+  }
+
+  // ==========================================
+  // END SCREEN
+  // ==========================================
+
+  endGame(won) {
+    this.gameRunning = false;
+    this.gameFinished = true;
+
+    const finalScore = Math.floor(this.score);
+
+    const overlay = this.add.container(0, 0).setDepth(200);
 
     const shade = this.add.rectangle(
       GAME_WIDTH / 2,
       GAME_HEIGHT / 2,
       GAME_WIDTH,
       GAME_HEIGHT,
-      0x06101d,
-      0.85
+      0x06101b,
+      0.86
     );
 
     const panel = this.add.rectangle(
       GAME_WIDTH / 2,
-      520,
-      720,
-      420,
-      0x0D2035,
-      0.98
+      GAME_HEIGHT / 2,
+      820,
+      590,
+      0x101E2C,
+      0.99
     );
-    panel.setStrokeStyle(3, BLUE);
 
-    this.gameOverTitle = this.add.text(
+    panel.setStrokeStyle(3, won ? BLUE : 0xB94A4A, 1);
+
+    const title = this.add.text(
       GAME_WIDTH / 2,
-      380,
-      "TIME'S UP",
+      310,
+      won ? "DATA CENTER SAVED!" : "SYSTEM OVERHEATED",
       {
         fontFamily: FONT,
-        fontSize: "58px",
+        fontSize: won ? "43px" : "40px",
+        fontStyle: "bold",
+        color: WHITE,
+        align: "center"
+      }
+    ).setOrigin(0.5);
+
+    const result = this.add.text(
+      GAME_WIDTH / 2,
+      390,
+      won
+        ? "You kept the cooling system running."
+        : "A server rack reached its critical temperature.",
+      {
+        fontFamily: FONT,
+        fontSize: "19px",
+        color: "#C5D4E2",
+        align: "center"
+      }
+    ).setOrigin(0.5);
+
+    const scoreLabel = this.add.text(
+      GAME_WIDTH / 2,
+      480,
+      "FINAL SCORE",
+      {
+        fontFamily: FONT,
+        fontSize: "17px",
+        color: "#AFC5D8",
+        letterSpacing: 2
+      }
+    ).setOrigin(0.5);
+
+    const scoreText = this.add.text(
+      GAME_WIDTH / 2,
+      550,
+      finalScore.toLocaleString(),
+      {
+        fontFamily: FONT,
+        fontSize: "64px",
         fontStyle: "bold",
         color: WHITE
       }
     ).setOrigin(0.5);
 
-    this.finalScoreText = this.add.text(
+    const button = this.add.rectangle(
       GAME_WIDTH / 2,
-      495,
-      "FINAL SCORE: 0",
-      {
-        fontFamily: FONT,
-        fontSize: "31px",
-        fontStyle: "bold",
-        color: LIGHT_BLUE
-      }
-    ).setOrigin(0.5);
+      680,
+      350,
+      78,
+      BLUE,
+      1
+    );
 
-    const message = this.add.text(
+    button.setStrokeStyle(2, 0x78A9DC, 1);
+    button.setInteractive();
+
+    const buttonText = this.add.text(
       GAME_WIDTH / 2,
-      565,
-      "Thanks for keeping the data center cool!",
-      {
-        fontFamily: FONT,
-        fontSize: "18px",
-        color: WHITE
-      }
-    ).setOrigin(0.5);
-
-    const replayButton = this.add.rectangle(
-      GAME_WIDTH / 2,
-      690,
-      320,
-      82,
-      BLUE
-    ).setInteractive({ useHandCursor: true });
-
-    replayButton.setStrokeStyle(2, 0x69B7FF);
-
-    const replayText = this.add.text(
-      GAME_WIDTH / 2,
-      690,
+      680,
       "PLAY AGAIN",
       {
         fontFamily: FONT,
-        fontSize: "25px",
+        fontSize: "23px",
         fontStyle: "bold",
         color: WHITE
       }
     ).setOrigin(0.5);
 
-    replayButton.on("pointerover", () => {
-      replayButton.setFillStyle(0x086BC4);
+    button.on("pointerover", () => {
+      button.setFillStyle(0x1768BB, 1);
     });
 
-    replayButton.on("pointerout", () => {
-      replayButton.setFillStyle(BLUE);
+    button.on("pointerout", () => {
+      button.setFillStyle(BLUE, 1);
     });
 
-    replayButton.on("pointerdown", () => {
+    button.on("pointerdown", () => {
+      overlay.destroy();
       this.resetGame();
     });
 
-    this.gameOverOverlay.add([
+    overlay.add([
       shade,
       panel,
-      this.gameOverTitle,
-      this.finalScoreText,
-      message,
-      replayButton,
-      replayText
+      title,
+      result,
+      scoreLabel,
+      scoreText,
+      button,
+      buttonText
     ]);
-
-    this.gameOverOverlay.setVisible(false);
-  }
-
-  showStartScreen() {
-    this.startOverlay.setVisible(true);
-    this.gameOverOverlay.setVisible(false);
-    this.setGameplayVisible(false);
-  }
-
-  setGameplayVisible(visible) {
-    this.rackUI.forEach(item => item.panel.setVisible(visible));
-    this.pressurePanel.setVisible(visible);
-    this.pumpButton.setVisible(visible);
-    this.fanButton.setVisible(visible);
-    this.controlHint.setVisible(visible);
-  }
-
-  startGame() {
-    this.startOverlay.setVisible(false);
-    this.gameOverOverlay.setVisible(false);
-
-    this.gameState = "playing";
-    this.timeRemaining = 60;
-    this.score = 0;
-    this.elapsed = 0;
-    this.lastSecond = 0;
-    this.lastScoreUpdate = 0;
-    this.pumpActive = false;
-    this.fansActive = false;
-    this.rackTemperatures = [62, 68, 64];
-    this.pressure = 72;
-
-    this.setGameplayVisible(true);
-    this.updateDisplay();
   }
 
   resetGame() {
-    this.startGame();
-  }
+    this.gameFinished = false;
+    this.gameRunning = false;
 
-  activatePump() {
-    this.pumpActive = true;
-    this.pressure = Math.min(95, this.pressure + 5);
+    this.timeRemaining = 60;
+    this.score = 0;
+    this.pressure = 68;
+    this.temperatures = [66, 70, 68];
 
-    // CDU pump reduces temperature across all racks.
-    this.rackTemperatures = this.rackTemperatures.map(
-      temp => Math.max(35, temp - 5)
-    );
+    this.pumpCooldown = 0;
+    this.fanCooldown = 0;
+    this.pumpBoost = 0;
+    this.fanBoost = 0;
 
-    this.score += 10;
-    this.updateDisplay();
-
-    this.tweens.add({
-      targets: this.pumpButton,
-      scaleX: 0.95,
-      scaleY: 0.95,
-      duration: 100,
-      yoyo: true
-    });
-  }
-
-  activateFans() {
-    this.fansActive = true;
-
-    // Cooling fans provide additional rack cooling.
-    this.rackTemperatures = this.rackTemperatures.map(
-      temp => Math.max(35, temp - 3)
-    );
-
-    this.pressure = Math.max(55, this.pressure - 1);
-    this.score += 10;
-    this.updateDisplay();
-
-    this.tweens.add({
-      targets: this.fanButton,
-      scaleX: 0.95,
-      scaleY: 0.95,
-      duration: 100,
-      yoyo: true
-    });
-  }
-
-  updateDisplay() {
-    this.rackTemperatures.forEach((temp, index) => {
-      const item = this.rackUI[index];
-
-      item.temperature.setText(`${Math.round(temp)}°C`);
-
-      let color = LIGHT_BLUE;
-      let barColor = BLUE;
-
-      if (temp >= 80) {
-        color = "#FFB454";
-        barColor = 0xFF9D32;
-      }
-
-      if (temp >= 90) {
-        color = "#FF6666";
-        barColor = 0xFF3333;
-      }
-
-      item.temperature.setColor(color);
-      item.bar.setFillStyle(barColor);
-
-      const barWidth = Phaser.Math.Clamp(
-        (temp / 100) * 130,
-        0,
-        130
-      );
-
-      item.bar.width = barWidth;
-    });
-
-    this.pressureValue.setText(`${Math.round(this.pressure)} PSI`);
-
-    if (this.pressure < 55) {
-      this.pressureStatus.setText("LOW PRESSURE");
-      this.pressureStatus.setColor("#FFB454");
-    } else if (this.pressure > 90) {
-      this.pressureStatus.setText("HIGH PRESSURE");
-      this.pressureStatus.setColor("#FFB454");
-    } else {
-      this.pressureStatus.setText("SYSTEM NORMAL");
-      this.pressureStatus.setColor("#64D99B");
-    }
-
-    this.scoreText.setText(this.score);
-    this.timerText.setText(Math.ceil(this.timeRemaining));
-  }
-
-  update(time, delta) {
-    if (this.gameState !== "playing") return;
-
-    const dt = delta / 1000;
-
-    this.elapsed += dt;
-    this.timeRemaining -= dt;
-
-    // Heat gradually builds in all server racks.
-    this.rackTemperatures = this.rackTemperatures.map(temp => {
-      let increase = 0.55;
-
-      if (temp >= 80) increase = 0.75;
-
-      return Math.min(110, temp + increase * dt);
-    });
-
-    // Pressure slowly drifts during operation.
-    this.pressure += Math.sin(this.elapsed * 0.8) * 0.035;
-
-    // Cooling controls remain active briefly after each tap.
-    // The player must keep using them throughout the round.
-    if (this.elapsed - this.lastScoreUpdate >= 1) {
-      this.lastScoreUpdate = this.elapsed;
-
-      const averageTemp =
-        this.rackTemperatures.reduce((a, b) => a + b, 0) /
-        this.rackTemperatures.length;
-
-      if (averageTemp < 75) {
-        this.score += 2;
-      }
-    }
-
-    if (this.timeRemaining <= 0) {
-      this.timeRemaining = 0;
-      this.endGame();
-      return;
-    }
-
-    // Overheating any rack ends the round.
-    if (this.rackTemperatures.some(temp => temp >= 100)) {
-      this.endGame(true);
-      return;
-    }
-
-    this.updateDisplay();
-  }
-
-  endGame(overheated = false) {
-    this.gameState = "over";
-    this.setGameplayVisible(false);
-
-    this.gameOverTitle.setText(
-      overheated ? "SYSTEM OVERHEATED" : "DATA CENTER SAVED!"
-    );
-
-    this.finalScoreText.setText(`FINAL SCORE: ${this.score}`);
-
-    this.gameOverOverlay.setVisible(true);
+    this.updateInterface();
+    this.createStartScreen();
   }
 }
+
+// ==========================================
+// PHASER CONFIGURATION
+// ==========================================
 
 const config = {
   type: Phaser.AUTO,
   parent: "game",
   width: GAME_WIDTH,
   height: GAME_HEIGHT,
-  backgroundColor: DARK,
+  backgroundColor: "#101820",
+
   scale: {
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH
   },
+
   input: {
     activePointers: 3
   },
-  scene: {
-    preload: function() {
-      this.load.image(
-        "dataCenter",
-        "a_crisp_cinematic_isometric_3d_rendered_industria.png"
-      );
-    },
-    create: function() {
-      KeepItCool.prototype.create.call(this);
-    },
-    update: function(time, delta) {
-      KeepItCool.prototype.update.call(this, time, delta);
-    }
-  }
+
+  scene: KeepItCool
 };
 
-// Use a real Phaser Scene instance.
-class KeepItCoolScene extends KeepItCool {}
-
-const finalConfig = {
-  ...config,
-  scene: KeepItCoolScene
-};
-
-const game = new Phaser.Game(finalConfig);
+const game = new Phaser.Game(config);
