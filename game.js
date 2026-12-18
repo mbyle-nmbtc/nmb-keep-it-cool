@@ -1,7 +1,7 @@
 
 // ==========================================
 // NMBTC - KEEP IT COOL
-// Single Button Pressure Control Challenge
+// Industrial Cooling Pressure Challenge
 // Phaser 3.90.0
 // ==========================================
 
@@ -95,7 +95,6 @@ class KeepItCool extends Phaser.Scene {
 
   createHeader() {
 
-    // Small brand identifier
     this.add.text(70, 28, "NMBTC", {
       fontFamily: FONT,
       fontSize: "19px",
@@ -104,7 +103,6 @@ class KeepItCool extends Phaser.Scene {
       letterSpacing: 3
     }).setDepth(10);
 
-    // Primary title
     this.add.text(70, 55, "KEEP IT COOL", {
       fontFamily: FONT,
       fontSize: "34px",
@@ -144,7 +142,6 @@ class KeepItCool extends Phaser.Scene {
       letterSpacing: 2
     }).setOrigin(0.5);
 
-    // Main introductory statement
     const introduction = this.add.text(
       960, 420,
       "Your cooling system is under pressure.",
@@ -157,7 +154,6 @@ class KeepItCool extends Phaser.Scene {
       }
     ).setOrigin(0.5);
 
-    // Instructions separated into individual lines
     const holdInstruction = this.add.text(
       960, 505,
       "HOLD the button to increase pressure.",
@@ -202,11 +198,11 @@ class KeepItCool extends Phaser.Scene {
       }
     ).setOrigin(0.5);
 
-const startButton = this.add.rectangle(
-  960, 785, 360, 76, BLUE
-).setInteractive({
-  useHandCursor: true
-});
+    const startButton = this.add.rectangle(
+      960, 785, 360, 76, BLUE
+    ).setInteractive({
+      useHandCursor: true
+    });
 
     const startLabel = this.add.text(
       960, 785, "START CHALLENGE",
@@ -290,12 +286,30 @@ const startButton = this.add.rectangle(
   createGameInterface() {
     this.gameUI = this.add.container(0, 0).setDepth(15);
 
-    // Compact pressure panel
+    // Main panel
     const panel = this.add.rectangle(
-      960, 475, 1180, 420, 0x101B28, 0.90
-    ).setStrokeStyle(2, 0x476078);
+      960, 475, 1180, 420, 0x101B28, 0.94
+    ).setStrokeStyle(2, 0x52677D);
 
-    // Timer now sits ABOVE the panel
+    // Panel top accent
+    const panelAccent = this.add.rectangle(
+      960, 266, 1180, 4, BLUE
+    );
+
+    // Small panel heading
+    const panelHeading = this.add.text(
+      960, 295,
+      "COOLING SYSTEM MONITOR",
+      {
+        fontFamily: FONT,
+        fontSize: "15px",
+        fontStyle: "bold",
+        color: "#8FAAC5",
+        letterSpacing: 3
+      }
+    ).setOrigin(0.5);
+
+    // Timer above panel
     this.timerLabel = this.add.text(960, 165, "60", {
       fontFamily: FONT,
       fontSize: "54px",
@@ -312,10 +326,23 @@ const startButton = this.add.rectangle(
       }
     ).setOrigin(0.5);
 
+    // Pressure reading label
+    const pressureHeading = this.add.text(
+      960, 345,
+      "SYSTEM PRESSURE",
+      {
+        fontFamily: FONT,
+        fontSize: "16px",
+        fontStyle: "bold",
+        color: "#AFC1D3",
+        letterSpacing: 3
+      }
+    ).setOrigin(0.5);
+
     // Pressure reading
     this.pressureLabel = this.add.text(960, 415, "70.0", {
       fontFamily: FONT,
-      fontSize: "78px",
+      fontSize: "82px",
       fontStyle: "bold",
       color: "#FFFFFF"
     }).setOrigin(0.5);
@@ -327,16 +354,16 @@ const startButton = this.add.rectangle(
       letterSpacing: 4
     }).setOrigin(0.5);
 
-    // Thin gauge
+    // Gauge
     this.gaugeGraphics = this.add.graphics();
 
     this.gaugeX = 510;
-    this.gaugeY = 525;
+    this.gaugeY = 535;
     this.gaugeWidth = 900;
-    this.gaugeHeight = 16;
+    this.gaugeHeight = 20;
 
     this.gaugeMinLabel = this.add.text(
-      this.gaugeX, 550, "0 PSI", {
+      this.gaugeX, 565, "0 PSI", {
         fontFamily: FONT,
         fontSize: "13px",
         color: "#AFC1D3"
@@ -344,7 +371,7 @@ const startButton = this.add.rectangle(
     );
 
     this.gaugeMaxLabel = this.add.text(
-      this.gaugeX + this.gaugeWidth, 550, "100 PSI", {
+      this.gaugeX + this.gaugeWidth, 565, "100 PSI", {
         fontFamily: FONT,
         fontSize: "13px",
         color: "#AFC1D3"
@@ -352,7 +379,7 @@ const startButton = this.add.rectangle(
     ).setOrigin(1, 0);
 
     const rangeLabel = this.add.text(
-      960, 590, "OPTIMAL OPERATING RANGE  |  65–75 PSI", {
+      960, 610, "OPTIMAL OPERATING RANGE  |  65–75 PSI", {
         fontFamily: FONT,
         fontSize: "16px",
         fontStyle: "bold",
@@ -361,9 +388,13 @@ const startButton = this.add.rectangle(
       }
     ).setOrigin(0.5);
 
-    // Status
+    // Status indicator
+    this.statusDot = this.add.circle(
+      745, 665, 7, GREEN
+    );
+
     this.statusLabel = this.add.text(
-      960, 640, "SYSTEM PRESSURE STABLE", {
+      960, 665, "SYSTEM PRESSURE STABLE", {
         fontFamily: FONT,
         fontSize: "17px",
         fontStyle: "bold",
@@ -372,9 +403,21 @@ const startButton = this.add.rectangle(
       }
     ).setOrigin(0.5);
 
+    // Warning countdown
     this.warningGraphics = this.add.graphics();
 
-    // Instructions below the button
+    this.warningCaption = this.add.text(
+      960, 730,
+      "PRESSURE DEVIATION TIMER",
+      {
+        fontFamily: FONT,
+        fontSize: "12px",
+        color: "#8FAAC5",
+        letterSpacing: 2
+      }
+    ).setOrigin(0.5);
+
+    // Instructions below button
     this.instructionLabel = this.add.text(
       960, 1010,
       "HOLD TO INCREASE PRESSURE  •  RELEASE TO DECREASE", {
@@ -387,16 +430,21 @@ const startButton = this.add.rectangle(
 
     this.gameUI.add([
       panel,
+      panelAccent,
+      panelHeading,
       this.timerLabel,
       timerDescription,
+      pressureHeading,
       this.pressureLabel,
       psiLabel,
       this.gaugeGraphics,
       this.gaugeMinLabel,
       this.gaugeMaxLabel,
       rangeLabel,
+      this.statusDot,
       this.statusLabel,
       this.warningGraphics,
+      this.warningCaption,
       this.instructionLabel
     ]);
 
@@ -405,7 +453,7 @@ const startButton = this.add.rectangle(
 
   // ==========================================
   // CONTROL BUTTON
-  // PRESERVED EXACTLY AS PROVIDED
+  // PRESERVED EXACTLY
   // ==========================================
 
   createControlButton() {
@@ -441,7 +489,6 @@ const startButton = this.add.rectangle(
       this.buttonLabel
     ]);
 
-    // Independent hit area
     this.buttonHitArea = this.add.rectangle(
       960, 830, 220, 220, 0xFFFFFF, 0.001
     ).setDepth(100);
@@ -580,6 +627,7 @@ const startButton = this.add.rectangle(
 
       this.statusLabel.setText("SYSTEM PRESSURE STABLE");
       this.statusLabel.setColor("#39C879");
+      this.statusDot.setFillStyle(GREEN);
 
       return;
     }
@@ -592,7 +640,17 @@ const startButton = this.add.rectangle(
       this.statusLabel.setText("PRESSURE TOO HIGH");
     }
 
-    this.statusLabel.setColor("#F4C542");
+    const severe =
+      this.pressure < 62 ||
+      this.pressure > 78;
+
+    this.statusLabel.setColor(
+      severe ? "#E94B4B" : "#F4C542"
+    );
+
+    this.statusDot.setFillStyle(
+      severe ? RED : YELLOW
+    );
 
     if (this.outOfRangeTime >= 2.5) {
       this.finishGame(false);
@@ -616,12 +674,13 @@ const startButton = this.add.rectangle(
       this.pressure >= 65 &&
       this.pressure <= 75;
 
+    const severe =
+      this.pressure < 62 ||
+      this.pressure > 78;
+
     if (inRange) {
       this.pressureLabel.setColor("#39C879");
-    } else if (
-      this.pressure < 62 ||
-      this.pressure > 78
-    ) {
+    } else if (severe) {
       this.pressureLabel.setColor("#E94B4B");
     } else {
       this.pressureLabel.setColor("#F4C542");
@@ -645,21 +704,21 @@ const startButton = this.add.rectangle(
     const w = this.gaugeWidth;
     const h = this.gaugeHeight;
 
-    g.fillStyle(0x394958, 1);
+    // Track background
+    g.fillStyle(0x293A4A, 1);
     g.fillRoundedRect(x, y, w, h, 8);
 
-    g.fillStyle(RED, 1);
+    // Danger zones
+    g.fillStyle(RED, 0.85);
     g.fillRect(x, y, w * 0.60, h);
-
-    g.fillStyle(RED, 1);
     g.fillRect(x + w * 0.80, y, w * 0.20, h);
 
-    g.fillStyle(YELLOW, 1);
+    // Warning zones
+    g.fillStyle(YELLOW, 0.95);
     g.fillRect(x + w * 0.60, y, w * 0.05, h);
-
-    g.fillStyle(YELLOW, 1);
     g.fillRect(x + w * 0.75, y, w * 0.05, h);
 
+    // Optimal zone
     g.fillStyle(GREEN, 1);
     g.fillRect(
       x + w * 0.65,
@@ -668,6 +727,19 @@ const startButton = this.add.rectangle(
       h
     );
 
+    // Tick marks
+    g.lineStyle(2, WHITE, 0.5);
+
+    for (let i = 0; i <= 10; i++) {
+      const tickX = x + (w / 10) * i;
+
+      g.beginPath();
+      g.moveTo(tickX, y + h + 5);
+      g.lineTo(tickX, y + h + 12);
+      g.strokePath();
+    }
+
+    // Current pressure marker
     const markerX = x + (this.pressure / 100) * w;
 
     g.fillStyle(WHITE, 1);
@@ -675,10 +747,10 @@ const startButton = this.add.rectangle(
     g.fillTriangle(
       markerX,
       y - 12,
-      markerX - 9,
-      y - 27,
-      markerX + 9,
-      y - 27
+      markerX - 10,
+      y - 28,
+      markerX + 10,
+      y - 28
     );
 
     g.lineStyle(3, WHITE, 1);
@@ -692,8 +764,19 @@ const startButton = this.add.rectangle(
       )
     );
 
-    g.lineStyle(2, WHITE, 0.5);
+    // Gauge outline
+    g.lineStyle(2, WHITE, 0.65);
     g.strokeRoundedRect(x, y, w, h, 8);
+
+    // Optimal range boundary markers
+    g.lineStyle(2, WHITE, 0.8);
+
+    g.beginPath();
+    g.moveTo(x + w * 0.65, y - 4);
+    g.lineTo(x + w * 0.65, y + h + 4);
+    g.moveTo(x + w * 0.75, y - 4);
+    g.lineTo(x + w * 0.75, y + h + 4);
+    g.strokePath();
   }
 
   // ==========================================
@@ -714,12 +797,12 @@ const startButton = this.add.rectangle(
     );
 
     const x = 660;
-    const y = 715;
+    const y = 755;
     const w = 600;
-    const h = 10;
+    const h = 8;
 
-    g.fillStyle(0x394958, 1);
-    g.fillRoundedRect(x, y, w, h, 5);
+    g.fillStyle(0x293A4A, 1);
+    g.fillRoundedRect(x, y, w, h, 4);
 
     if (progress > 0) {
       g.fillStyle(
@@ -732,7 +815,7 @@ const startButton = this.add.rectangle(
         y,
         w * progress,
         h,
-        5
+        4
       );
     }
   }
@@ -748,8 +831,8 @@ const startButton = this.add.rectangle(
     this.buttonHeld = false;
 
     if (this.buttonHitArea) {
-  this.buttonHitArea.disableInteractive();
-}
+      this.buttonHitArea.disableInteractive();
+    }
 
     const survived = Math.floor(this.elapsed);
 
@@ -823,17 +906,11 @@ const startButton = this.add.rectangle(
       }
     ).setOrigin(0.5);
 
-const restartButton = this.add.rectangle(
-  960, 805, 390, 85, BLUE
-).setInteractive({
-  useHandCursor: true
-});
-
-    // Exact hitbox matching the visible button dimensions
-    restartButton.setInteractive(
-      new Phaser.Geom.Rectangle(-195, -42.5, 390, 85),
-      Phaser.Geom.Rectangle.Contains
-    );
+    const restartButton = this.add.rectangle(
+      960, 805, 390, 85, BLUE
+    ).setInteractive({
+      useHandCursor: true
+    });
 
     const restartLabel = this.add.text(
       960, 805, "PLAY AGAIN",
