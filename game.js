@@ -94,31 +94,35 @@ class KeepItCool extends Phaser.Scene {
   // ==========================================
 
   createHeader() {
-    this.add.text(70, 38, "NMBTC", {
-      fontFamily: FONT,
-      fontSize: "34px",
-      fontStyle: "bold",
-      color: "#FFFFFF"
-    }).setDepth(10);
 
-    this.add.rectangle(70, 92, 1780, 2, BLUE)
-      .setOrigin(0, 0.5)
-      .setDepth(10);
-
-    this.add.text(70, 118, "KEEP IT COOL", {
+    // Small brand identifier
+    this.add.text(70, 28, "NMBTC", {
       fontFamily: FONT,
-      fontSize: "25px",
+      fontSize: "19px",
       fontStyle: "bold",
-      color: "#FFFFFF",
+      color: "#8FAAC5",
       letterSpacing: 3
     }).setDepth(10);
 
-    this.add.text(1850, 121, "AI DATA CENTER COOLING CHALLENGE", {
+    // Primary title
+    this.add.text(70, 55, "KEEP IT COOL", {
+      fontFamily: FONT,
+      fontSize: "34px",
+      fontStyle: "bold",
+      color: "#FFFFFF",
+      letterSpacing: 2
+    }).setDepth(10);
+
+    this.add.rectangle(70, 112, 1780, 2, BLUE)
+      .setOrigin(0, 0.5)
+      .setDepth(10);
+
+    this.add.text(1850, 70, "AI DATA CENTER COOLING CHALLENGE", {
       fontFamily: FONT,
       fontSize: "17px",
       color: "#B9C8D8",
       letterSpacing: 1
-    }).setOrigin(1, 0).setDepth(10);
+    }).setOrigin(1, 0.5).setDepth(10);
   }
 
   // ==========================================
@@ -140,35 +144,55 @@ class KeepItCool extends Phaser.Scene {
       letterSpacing: 2
     }).setOrigin(0.5);
 
-    const subtitle = this.add.text(
-      960, 395,
-      "AI DATA CENTER COOLING CHALLENGE",
+    // Main introductory statement
+    const introduction = this.add.text(
+      960, 420,
+      "Your cooling system is under pressure.",
       {
         fontFamily: FONT,
-        fontSize: "17px",
-        color: "#65A9F2",
-        letterSpacing: 2
+        fontSize: "23px",
+        fontStyle: "bold",
+        color: "#FFFFFF",
+        align: "center"
       }
     ).setOrigin(0.5);
 
-    const instructions = this.add.text(
-      960, 500,
-      "Your cooling system is under pressure.\n\n" +
-      "HOLD the button to increase pressure.\n" +
-      "RELEASE to let pressure decrease.\n\n" +
-      "Keep pressure in the GREEN zone\n" +
-      "for 60 seconds to stabilize the system.",
+    // Instructions separated into individual lines
+    const holdInstruction = this.add.text(
+      960, 505,
+      "HOLD the button to increase pressure.",
       {
         fontFamily: FONT,
-        fontSize: "21px",
+        fontSize: "20px",
         color: "#FFFFFF",
-        align: "center",
-        lineSpacing: 10
+        align: "center"
+      }
+    ).setOrigin(0.5);
+
+    const releaseInstruction = this.add.text(
+      960, 550,
+      "RELEASE to let pressure decrease.",
+      {
+        fontFamily: FONT,
+        fontSize: "20px",
+        color: "#FFFFFF",
+        align: "center"
+      }
+    ).setOrigin(0.5);
+
+    const objectiveInstruction = this.add.text(
+      960, 615,
+      "Keep pressure in the GREEN zone for 60 seconds.",
+      {
+        fontFamily: FONT,
+        fontSize: "20px",
+        color: "#FFFFFF",
+        align: "center"
       }
     ).setOrigin(0.5);
 
     const safeZone = this.add.text(
-      960, 685,
+      960, 690,
       "OPTIMAL PRESSURE: 65–75 PSI",
       {
         fontFamily: FONT,
@@ -180,7 +204,10 @@ class KeepItCool extends Phaser.Scene {
 
     const startButton = this.add.rectangle(
       960, 785, 360, 76, BLUE
-    ).setInteractive({ useHandCursor: true });
+    ).setInteractive(
+      new Phaser.Geom.Rectangle(-180, -38, 360, 76),
+      Phaser.Geom.Rectangle.Contains
+    );
 
     const startLabel = this.add.text(
       960, 785, "START CHALLENGE",
@@ -209,8 +236,10 @@ class KeepItCool extends Phaser.Scene {
     this.startOverlay.add([
       panel,
       title,
-      subtitle,
-      instructions,
+      introduction,
+      holdInstruction,
+      releaseInstruction,
+      objectiveInstruction,
       safeZone,
       startButton,
       startLabel
@@ -222,7 +251,6 @@ class KeepItCool extends Phaser.Scene {
   // ==========================================
 
   startGame() {
-    // Clean up previous game objects on restart.
 
     if (this.buttonHitArea) {
       this.buttonHitArea.destroy();
@@ -268,16 +296,16 @@ class KeepItCool extends Phaser.Scene {
       960, 475, 1180, 420, 0x101B28, 0.90
     ).setStrokeStyle(2, 0x476078);
 
-    // Timer
-    this.timerLabel = this.add.text(960, 295, "60", {
+    // Timer now sits ABOVE the panel
+    this.timerLabel = this.add.text(960, 165, "60", {
       fontFamily: FONT,
-      fontSize: "60px",
+      fontSize: "54px",
       fontStyle: "bold",
       color: "#FFFFFF"
     }).setOrigin(0.5);
 
     const timerDescription = this.add.text(
-      960, 350, "SECONDS REMAINING", {
+      960, 220, "SECONDS REMAINING", {
         fontFamily: FONT,
         fontSize: "14px",
         color: "#AFC1D3",
@@ -378,10 +406,10 @@ class KeepItCool extends Phaser.Scene {
 
   // ==========================================
   // CONTROL BUTTON
+  // PRESERVED EXACTLY AS PROVIDED
   // ==========================================
 
   createControlButton() {
-    // Circular visual button below the pressure panel.
     this.buttonContainer = this.add.container(960, 830)
       .setDepth(25);
 
@@ -414,8 +442,7 @@ class KeepItCool extends Phaser.Scene {
       this.buttonLabel
     ]);
 
-    // Independent hit area.
-    // It is deliberately a standard rectangle.
+    // Independent hit area
     this.buttonHitArea = this.add.rectangle(
       960, 830, 220, 220, 0xFFFFFF, 0.001
     ).setDepth(100);
@@ -492,13 +519,9 @@ class KeepItCool extends Phaser.Scene {
   updatePressure(dt) {
     const progress = this.elapsed / GAME_DURATION;
 
-    // Player control
     const pumpRate = this.buttonHeld ? 13.5 : -9.5;
-
-    // Difficulty ramps more noticeably over time
     const difficulty = 1 + progress * 2.0;
 
-    // Continuous pressure fluctuations
     const waveOne =
       Math.sin(this.elapsed * 0.75) * 2.8 * difficulty;
 
@@ -508,7 +531,6 @@ class KeepItCool extends Phaser.Scene {
     const waveThree =
       Math.sin(this.elapsed * 2.7) * 0.9 * difficulty;
 
-    // More frequent pressure disturbances
     this.disturbanceTimer -= dt;
 
     if (this.disturbanceTimer <= 0) {
@@ -627,21 +649,18 @@ class KeepItCool extends Phaser.Scene {
     g.fillStyle(0x394958, 1);
     g.fillRoundedRect(x, y, w, h, 8);
 
-    // Danger zones
     g.fillStyle(RED, 1);
     g.fillRect(x, y, w * 0.60, h);
 
     g.fillStyle(RED, 1);
     g.fillRect(x + w * 0.80, y, w * 0.20, h);
 
-    // Warning zones
     g.fillStyle(YELLOW, 1);
     g.fillRect(x + w * 0.60, y, w * 0.05, h);
 
     g.fillStyle(YELLOW, 1);
     g.fillRect(x + w * 0.75, y, w * 0.05, h);
 
-    // Green operating zone: 65–75 PSI
     g.fillStyle(GREEN, 1);
     g.fillRect(
       x + w * 0.65,
@@ -650,7 +669,6 @@ class KeepItCool extends Phaser.Scene {
       h
     );
 
-    // Current pressure marker
     const markerX = x + (this.pressure / 100) * w;
 
     g.fillStyle(WHITE, 1);
@@ -804,7 +822,13 @@ class KeepItCool extends Phaser.Scene {
 
     const restartButton = this.add.rectangle(
       960, 805, 390, 85, BLUE
-    ).setInteractive({ useHandCursor: true });
+    );
+
+    // Exact hitbox matching the visible button dimensions
+    restartButton.setInteractive(
+      new Phaser.Geom.Rectangle(-195, -42.5, 390, 85),
+      Phaser.Geom.Rectangle.Contains
+    );
 
     const restartLabel = this.add.text(
       960, 805, "PLAY AGAIN",
