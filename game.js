@@ -2,6 +2,7 @@
 // ==========================================
 // NMBTC KEEP IT COOL
 // AI DATA CENTER COOLING CHALLENGE
+// REBUILT GAMEPLAY
 // ==========================================
 
 const GAME_WIDTH = 1920;
@@ -16,20 +17,34 @@ class KeepItCool extends Phaser.Scene {
   constructor() {
     super("KeepItCool");
 
+    this.resetValues();
+  }
+
+  resetValues() {
     this.gameRunning = false;
     this.gameFinished = false;
 
     this.timeRemaining = 60;
+    this.elapsedTime = 0;
     this.score = 0;
-    this.pressure = 68;
 
-    this.temperatures = [66, 70, 68];
+    this.pressure = 76;
+
+    this.temperatures = [62, 66, 64];
+    this.selectedRack = 0;
 
     this.pumpCooldown = 0;
     this.fanCooldown = 0;
 
     this.pumpBoost = 0;
     this.fanBoost = 0;
+
+    this.hotspotRack = -1;
+    this.hotspotRemaining = 0;
+    this.hotspotTimer = 8;
+
+    this.messageRemaining = 0;
+    this.message = "";
 
     this.rackDisplays = [];
     this.rackBars = [];
@@ -40,6 +55,7 @@ class KeepItCool extends Phaser.Scene {
   // ==========================================
 
   preload() {
+    // Use the exact existing uploaded filename.
     this.load.image(
       "dataCenter",
       "a_crisp_cinematic_isometric_3d_rendered_industria.png"
@@ -47,7 +63,7 @@ class KeepItCool extends Phaser.Scene {
   }
 
   // ==========================================
-  // CREATE GAME
+  // CREATE
   // ==========================================
 
   create() {
@@ -69,7 +85,7 @@ class KeepItCool extends Phaser.Scene {
       GAME_WIDTH,
       GAME_HEIGHT,
       0x07111d,
-      0.36
+      0.34
     );
 
     this.createHeader();
@@ -89,8 +105,9 @@ class KeepItCool extends Phaser.Scene {
 
     if (!this.gameRunning || this.gameFinished) return;
 
-    const dt = delta / 1000;
+    const dt = Math.min(delta / 1000, 0.05);
 
+    this.elapsedTime += dt;
     this.timeRemaining -= dt;
 
     this.pumpCooldown = Math.max(
@@ -113,49 +130,149 @@ class KeepItCool extends Phaser.Scene {
       this.fanBoost - dt
     );
 
-    // Cooling-loop pressure gradually decreases.
+    // ------------------------------------------
+    // COOLING LOOP PRESSURE
+    // ------------------------------------------
+
     this.pressure = Math.max(
-      25,
-      this.pressure - 0.22 * dt
+      20,
+      this.pressure - 0.34 * dt
     );
 
-    // Base liquid-cooling performance.
-    let coolingRate = 0;
+    // ------------------------------------------
+    // PROGRESSIVE DIFFICULTY
+    // ------------------------------------------
 
-    if (this.pressure >= 60) {
-      coolingRate = 0.18;
+    const progress = Phaser.Math.Clamp(
+      this.elapsedTime / 60,
+      0,
+      1
+    );
+
+    // Heat builds faster as the challenge progresses.
+    const baseHeatRate = 0.43 + progress * 0.27;
+
+    // Pressure determines passive cooling performance.
+    let passiveCooling = 0;
+
+    if (this.pressure >= 65) {
+      passiveCooling = 0.15;
     } else if (this.pressure >= 45) {
-      coolingRate = 0.06;
+      passiveCooling = 0.07;
     }
 
-    // Temporary pump boost.
+    // Active pump improves cooling system performance.
+    let pumpCooling = 0;
+
     if (this.pumpBoost > 0) {
-      coolingRate += 0.30;
+      pumpCooling = 0.32;
     }
 
-    // Temporary fan boost.
-    if (this.fanBoost > 0) {
-      coolingRate += 0.65;
+    // ------------------------------------------
+    // RANDOM HOTSPOT EVENTS
+    // ------------------------------------------
+
+    if (this.hotspotRack === -1) {
+
+      this.hotspotTimer -= dt;
+
+      if (this.hotspotTimer <= 0) {
+
+        this.hotspotRack = Phaser.Math.Between(0, 2);
+        this.hotspotRemaining = 8;
+
+        const rackNumber = this.hotspotRack + 1;
+
+        this.showMessage(
+          "WARNING: RACK 0" + rackNumber + " DEVELOPING A HOTSPOT!"
+        );
+
+      }
+
+    } else {
+
+      this.hotspotRemaining -= dt;
+
+      if (this.hotspotRemaining <= 0) {
+
+        this.hotspotRack = -1;
+
+        this.hotspotTimer = Phaser.Math.Between(
+          7,
+          12
+        );
+
+        this.showMessage(
+          "HOTSPOT CLEARED. MONITOR ALL RACKS."
+        );
+      }
     }
 
-    // Rack temperature changes.
-    this.temperatures = this.temperatures.map(temp => {
-      return temp + (0.36 - coolingRate) * dt;
-    });
+    // ------------------------------------------
+    // UPDATE EACH SERVER RACK
+    // ------------------------------------------
 
-    // Survival score.
+    this.temperatures = this.temperatures.map(
+      (temp, i) => {
+
+        let heat = baseHeatRate;
+
+        let cooling =
+          passiveCooling + pumpCooling;
+
+        // Fans only cool the selected rack.
+        if (i === this.selectedRack && this.fanBoost > 0) {
+          cooling += 0.72;
+        }
+
+        // Hotspot adds extra heat to one rack.
+        if (i === this.hotspotRack) {
+          heat += 0.62;
+        }
+
+        return temp + (heat - cooling) * dt;
+      }
+    );
+
+    // ------------------------------------------
+    // SCORE
+    // ------------------------------------------
+
     this.score += 10 * dt;
 
     this.updateInterface();
 
-    // Lose if any rack overheats.
+    // ------------------------------------------
+    // CHECK FOR OVERHEATING
+    // ------------------------------------------
+
     if (this.temperatures.some(temp => temp >= 100)) {
+
       this.endGame(false);
       return;
     }
 
-    // Win after surviving 60 seconds.
+    // ------------------------------------------
+    // MESSAGE TIMER
+    // ------------------------------------------
+
+    if (this.messageRemaining > 0) {
+
+      this.messageRemaining -= dt;
+
+      if (this.messageRemaining <= 0) {
+        this.messageText.setText(
+          "SELECT A SERVER RACK TO DIRECT COOLING"
+        );
+      }
+    }
+
+    // ------------------------------------------
+    // WIN CONDITION
+    // ------------------------------------------
+
     if (this.timeRemaining <= 0) {
+
       this.timeRemaining = 0;
       this.endGame(true);
     }
@@ -258,25 +375,24 @@ class KeepItCool extends Phaser.Scene {
   }
 
   // ==========================================
-  // SERVER RACK TEMPERATURE DISPLAYS
+  // SERVER RACK DISPLAYS
   // ==========================================
 
   createRackDisplays() {
 
-    const rackNames = [
+    const names = [
       "SERVER RACK 01",
       "SERVER RACK 02",
       "SERVER RACK 03"
     ];
 
-    // Three cards in their own dedicated area.
     const startX = 55;
     const cardY = 805;
     const cardWidth = 330;
     const cardHeight = 190;
-    const gap = 20;
+    const gap = 16;
 
-    rackNames.forEach((name, i) => {
+    names.forEach((name, i) => {
 
       const x = startX + i * (cardWidth + gap);
 
@@ -286,10 +402,25 @@ class KeepItCool extends Phaser.Scene {
         cardWidth,
         cardHeight,
         0x07111d,
-        0.94
+        0.95
       );
 
-      panel.setStrokeStyle(2, 0x52718f, 0.8);
+      panel.setStrokeStyle(
+        3,
+        i === this.selectedRack ? BLUE : 0x52718f,
+        1
+      );
+
+      panel.setInteractive({
+        useHandCursor: true
+      });
+
+      panel.on("pointerdown", () => {
+
+        if (!this.gameRunning || this.gameFinished) return;
+
+        this.selectRack(i);
+      });
 
       this.add.text(
         x + 20,
@@ -306,7 +437,7 @@ class KeepItCool extends Phaser.Scene {
       const tempText = this.add.text(
         x + cardWidth - 20,
         cardY + 17,
-        "68°C",
+        "62°C",
         {
           fontFamily: FONT,
           fontSize: "29px",
@@ -333,18 +464,32 @@ class KeepItCool extends Phaser.Scene {
 
       const statusText = this.add.text(
         x + 20,
-        cardY + 135,
+        cardY + 130,
         "TEMPERATURE NORMAL",
         {
           fontFamily: FONT,
-          fontSize: "13px",
+          fontSize: "12px",
+          fontStyle: "bold",
           color: "#AFC5D8"
         }
       );
 
+      const selectionText = this.add.text(
+        x + cardWidth - 20,
+        cardY + 162,
+        i === 0 ? "SELECTED" : "TAP TO SELECT",
+        {
+          fontFamily: FONT,
+          fontSize: "10px",
+          color: "#8FC2F1"
+        }
+      ).setOrigin(1, 0);
+
       this.rackDisplays.push({
+        panel,
         tempText,
-        statusText
+        statusText,
+        selectionText
       });
 
       this.rackBars.push({
@@ -355,7 +500,24 @@ class KeepItCool extends Phaser.Scene {
   }
 
   // ==========================================
-  // CDU PRESSURE DISPLAY
+  // SELECT A RACK
+  // ==========================================
+
+  selectRack(index) {
+
+    this.selectedRack = index;
+
+    const rackNumber = index + 1;
+
+    this.showMessage(
+      "SERVER RACK 0" + rackNumber + " SELECTED"
+    );
+
+    this.updateInterface();
+  }
+
+  // ==========================================
+  // PRESSURE DISPLAY
   // ==========================================
 
   createPressureDisplay() {
@@ -371,7 +533,7 @@ class KeepItCool extends Phaser.Scene {
       width,
       height,
       0x07111d,
-      0.94
+      0.95
     );
 
     panel.setStrokeStyle(2, 0x52718f, 0.8);
@@ -391,7 +553,7 @@ class KeepItCool extends Phaser.Scene {
     this.pressureText = this.add.text(
       x + 22,
       y + 62,
-      "68 PSI",
+      "76 PSI",
       {
         fontFamily: FONT,
         fontSize: "36px",
@@ -431,15 +593,14 @@ class KeepItCool extends Phaser.Scene {
   }
 
   // ==========================================
-  // COOLING SYSTEM CONTROLS
+  // CONTROL CONSOLE
   // ==========================================
 
   createControls() {
 
-    // Dedicated center column, separate from rack cards.
     this.add.text(
       1300,
-      770,
+      745,
       "COOLING SYSTEM CONTROLS",
       {
         fontFamily: FONT,
@@ -450,35 +611,47 @@ class KeepItCool extends Phaser.Scene {
       }
     ).setOrigin(0.5);
 
+    this.add.text(
+      1300,
+      785,
+      "SELECT A RACK BEFORE USING THE FANS",
+      {
+        fontFamily: FONT,
+        fontSize: "12px",
+        color: "#B8C8D8"
+      }
+    ).setOrigin(0.5);
+
     this.pumpButton = this.createButton(
       1300,
-      860,
+      865,
       360,
       86,
       "ACTIVATE CDU PUMP",
-      "RESTORE COOLANT PRESSURE",
+      "RESTORE SYSTEM PRESSURE",
       () => this.activatePump()
     );
 
     this.fanButton = this.createButton(
       1300,
-      965,
+      970,
       360,
       86,
       "ACTIVATE COOLING FANS",
-      "QUICK TEMPERATURE REDUCTION",
+      "COOL SELECTED SERVER RACK",
       () => this.activateFans()
     );
 
-    this.add.text(
+    this.messageText = this.add.text(
       1300,
-      1055,
-      "KEEP ALL SERVER RACKS BELOW 100°C",
+      1050,
+      "SELECT A SERVER RACK TO DIRECT COOLING",
       {
         fontFamily: FONT,
-        fontSize: "13px",
+        fontSize: "12px",
         fontStyle: "bold",
-        color: "#D2E0EC"
+        color: "#8FC2F1",
+        align: "center"
       }
     ).setOrigin(0.5);
   }
@@ -495,13 +668,8 @@ class KeepItCool extends Phaser.Scene {
       width,
       height,
       0x000000,
-      0.45
+      0.4
     ).setDepth(19);
-
-    // The visible rectangle is also the actual hit area.
-    // It is a separate game object rather than a child
-    // inside a container, keeping its pointer coordinates
-    // aligned with its visible position.
 
     const background = this.add.rectangle(
       x,
@@ -512,7 +680,11 @@ class KeepItCool extends Phaser.Scene {
       1
     ).setDepth(20);
 
-    background.setStrokeStyle(2, 0x78A9DC, 1);
+    background.setStrokeStyle(
+      2,
+      0x78A9DC,
+      1
+    );
 
     background.setInteractive({
       useHandCursor: true
@@ -550,19 +722,23 @@ class KeepItCool extends Phaser.Scene {
 
     background.on("pointerover", () => {
 
-      if (!this.gameRunning || this.gameFinished) return;
+      if (!this.gameRunning) return;
 
-      if (this.getButtonCooldown(title) <= 0) {
-        background.setFillStyle(0x1768BB, 1);
-      }
+      background.setFillStyle(
+        0x1768BB,
+        1
+      );
     });
 
     background.on("pointerout", () => {
+
       this.updateButtonState(
         title === "ACTIVATE CDU PUMP"
           ? this.pumpButton
           : this.fanButton,
-        this.getButtonCooldown(title),
+        title === "ACTIVATE CDU PUMP"
+          ? this.pumpCooldown
+          : this.fanCooldown,
         title,
         subtitle
       );
@@ -572,73 +748,123 @@ class KeepItCool extends Phaser.Scene {
       shadow,
       background,
       titleText,
-      subtitleText,
-      title,
-      subtitle
+      subtitleText
     };
   }
 
-  getButtonCooldown(title) {
-
-    return title === "ACTIVATE CDU PUMP"
-      ? this.pumpCooldown
-      : this.fanCooldown;
-  }
-
   // ==========================================
-  // GAME ACTIONS
+  // ACTIVATE CDU PUMP
   // ==========================================
 
   activatePump() {
 
     if (this.pumpCooldown > 0) return;
 
-    // Restore liquid-cooling pressure.
     this.pressure = Math.min(
-      95,
-      this.pressure + 17
+      100,
+      this.pressure + 25
     );
 
-    // Immediate cooling effect.
-    this.temperatures = this.temperatures.map(temp => {
-      return Math.max(35, temp - 2.5);
-    });
+    // Improves cooling across all racks.
+    this.pumpBoost = 7;
 
-    // Temporary additional liquid-cooling performance.
-    this.pumpBoost = 5;
+    this.pumpCooldown = 4.5;
 
-    this.pumpCooldown = 3.5;
+    this.score += 75;
 
-    this.score += 50;
+    this.showMessage(
+      "CDU PUMP ACTIVE - SYSTEM PRESSURE RESTORED"
+    );
 
     this.updateInterface();
   }
+
+  // ==========================================
+  // ACTIVATE COOLING FANS
+  // ==========================================
 
   activateFans() {
 
     if (this.fanCooldown > 0) return;
 
-    // Immediate temperature reduction.
-    this.temperatures = this.temperatures.map(temp => {
-      return Math.max(35, temp - 5);
-    });
+    const rack = this.selectedRack;
 
-    // Temporary additional airflow cooling.
-    this.fanBoost = 3.5;
+    // Strong immediate cooling on selected rack.
+    this.temperatures[rack] = Math.max(
+      35,
+      this.temperatures[rack] - 9
+    );
 
-    this.fanCooldown = 4;
+    // Sustained additional cooling.
+    this.fanBoost = 5.5;
+
+    this.fanCooldown = 3.5;
 
     this.score += 50;
+
+    const rackNumber = rack + 1;
+
+    this.showMessage(
+      "COOLING FANS ACTIVE - RACK 0" + rackNumber + " COOLING"
+    );
 
     this.updateInterface();
   }
 
   // ==========================================
-  // INTERFACE UPDATES
+  // BUTTON STATE
+  // ==========================================
+
+  updateButtonState(button, cooldown, title, subtitle) {
+
+    if (!button) return;
+
+    if (cooldown > 0) {
+
+      button.background.setFillStyle(
+        0x34485C,
+        1
+      );
+
+      button.titleText.setText(title);
+
+      button.subtitleText.setText(
+        "READY IN " + cooldown.toFixed(1) + " SEC"
+      );
+
+    } else {
+
+      button.background.setFillStyle(
+        BLUE,
+        1
+      );
+
+      button.titleText.setText(title);
+
+      button.subtitleText.setText(subtitle);
+    }
+  }
+
+  // ==========================================
+  // STATUS MESSAGE
+  // ==========================================
+
+  showMessage(message) {
+
+    this.message = message;
+    this.messageRemaining = 3;
+
+    this.messageText.setText(message);
+    this.messageText.setColor("#FFFFFF");
+  }
+
+  // ==========================================
+  // UPDATE INTERFACE
   // ==========================================
 
   updateInterface() {
 
+    // Timer.
     this.timerText.setText(
       Math.ceil(this.timeRemaining).toString()
     );
@@ -649,13 +875,13 @@ class KeepItCool extends Phaser.Scene {
         : WHITE
     );
 
-    // Rack temperatures.
+    // Rack displays.
     this.temperatures.forEach((temp, i) => {
 
-      const rounded = Math.round(temp);
+      const display = this.rackDisplays[i];
 
-      this.rackDisplays[i].tempText.setText(
-        rounded + "°C"
+      display.tempText.setText(
+        Math.round(temp) + "°C"
       );
 
       const percentage = Phaser.Math.Clamp(
@@ -667,116 +893,178 @@ class KeepItCool extends Phaser.Scene {
       this.rackBars[i].bar.width =
         this.rackBars[i].maxWidth * percentage;
 
+      // Critical.
       if (temp >= 90) {
 
-        this.rackDisplays[i].tempText.setColor("#FF7777");
+        display.tempText.setColor("#FF7777");
 
-        this.rackDisplays[i].statusText.setText(
+        display.statusText.setText(
           "CRITICAL TEMPERATURE"
         );
 
-        this.rackDisplays[i].statusText.setColor("#FF7777");
+        display.statusText.setColor("#FF7777");
 
-        this.rackBars[i].bar.setFillStyle(0xD94B4B);
+        this.rackBars[i].bar.setFillStyle(
+          0xD94B4B
+        );
 
+      // Warning.
       } else if (temp >= 80) {
 
-        this.rackDisplays[i].tempText.setColor("#FFD27A");
+        display.tempText.setColor("#FFD27A");
 
-        this.rackDisplays[i].statusText.setText(
+        display.statusText.setText(
           "TEMPERATURE RISING"
         );
 
-        this.rackDisplays[i].statusText.setColor("#FFD27A");
+        display.statusText.setColor("#FFD27A");
 
-        this.rackBars[i].bar.setFillStyle(0xD69B35);
+        this.rackBars[i].bar.setFillStyle(
+          0xD69B35
+        );
 
+      // Normal.
       } else {
 
-        this.rackDisplays[i].tempText.setColor(WHITE);
+        display.tempText.setColor(WHITE);
 
-        this.rackDisplays[i].statusText.setText(
+        display.statusText.setText(
           "TEMPERATURE NORMAL"
         );
 
-        this.rackDisplays[i].statusText.setColor("#AFC5D8");
+        display.statusText.setColor("#AFC5D8");
 
-        this.rackBars[i].bar.setFillStyle(BLUE);
+        this.rackBars[i].bar.setFillStyle(
+          BLUE
+        );
+      }
+
+      // Hotspot warning.
+      if (i === this.hotspotRack) {
+
+        display.statusText.setText(
+          "HOTSPOT DETECTED!"
+        );
+
+        display.statusText.setColor("#FF7777");
+
+        display.tempText.setColor("#FF7777");
+
+        this.rackBars[i].bar.setFillStyle(
+          0xD94B4B
+        );
+      }
+
+      // Selection highlight.
+      if (i === this.selectedRack) {
+
+        display.panel.setStrokeStyle(
+          4,
+          BLUE,
+          1
+        );
+
+        display.selectionText.setText(
+          "SELECTED"
+        );
+
+        display.selectionText.setColor(
+          "#8FC2F1"
+        );
+
+      } else {
+
+        display.panel.setStrokeStyle(
+          2,
+          0x52718f,
+          0.8
+        );
+
+        display.selectionText.setText(
+          "TAP TO SELECT"
+        );
+
+        display.selectionText.setColor(
+          "#AFC5D8"
+        );
       }
     });
 
-    // CDU pressure.
+    // Pressure display.
     this.pressureText.setText(
       Math.round(this.pressure) + " PSI"
     );
 
     this.pressureBar.width =
       this.pressureBarMaxWidth *
-      Phaser.Math.Clamp(this.pressure / 100, 0, 1);
+      Phaser.Math.Clamp(
+        this.pressure / 100,
+        0,
+        1
+      );
 
     if (this.pressure < 45) {
 
-      this.pressureStatus.setText("LOW PRESSURE");
-      this.pressureStatus.setColor("#FF7777");
+      this.pressureStatus.setText(
+        "LOW PRESSURE"
+      );
 
-      this.pressureBar.setFillStyle(0xD94B4B);
+      this.pressureStatus.setColor(
+        "#FF7777"
+      );
 
-    } else if (this.pressure < 60) {
+      this.pressureBar.setFillStyle(
+        0xD94B4B
+      );
 
-      this.pressureStatus.setText("PRESSURE DROPPING");
-      this.pressureStatus.setColor("#FFD27A");
+    } else if (this.pressure < 65) {
 
-      this.pressureBar.setFillStyle(0xD69B35);
+      this.pressureStatus.setText(
+        "PRESSURE DROPPING"
+      );
+
+      this.pressureStatus.setColor(
+        "#FFD27A"
+      );
+
+      this.pressureBar.setFillStyle(
+        0xD69B35
+      );
 
     } else {
 
-      this.pressureStatus.setText("NORMAL PRESSURE");
-      this.pressureStatus.setColor("#AFC5D8");
+      this.pressureStatus.setText(
+        "NORMAL PRESSURE"
+      );
 
-      this.pressureBar.setFillStyle(BLUE);
+      this.pressureStatus.setColor(
+        "#AFC5D8"
+      );
+
+      this.pressureBar.setFillStyle(
+        BLUE
+      );
     }
 
-    // Button states.
+    // Buttons.
     if (this.pumpButton) {
+
       this.updateButtonState(
         this.pumpButton,
         this.pumpCooldown,
         "ACTIVATE CDU PUMP",
-        "RESTORE COOLANT PRESSURE"
+        "RESTORE SYSTEM PRESSURE"
       );
     }
 
     if (this.fanButton) {
+
       this.updateButtonState(
         this.fanButton,
         this.fanCooldown,
         "ACTIVATE COOLING FANS",
-        "QUICK TEMPERATURE REDUCTION"
+        "COOL SELECTED SERVER RACK"
       );
-    }
-  }
-
-  updateButtonState(button, cooldown, title, subtitle) {
-
-    if (!button) return;
-
-    if (cooldown > 0) {
-
-      button.background.setFillStyle(0x34485C, 1);
-
-      button.titleText.setText(title);
-
-      button.subtitleText.setText(
-        "READY IN " + cooldown.toFixed(1) + " SEC"
-      );
-
-    } else {
-
-      button.background.setFillStyle(BLUE, 1);
-
-      button.titleText.setText(title);
-
-      button.subtitleText.setText(subtitle);
     }
   }
 
@@ -797,23 +1085,27 @@ class KeepItCool extends Phaser.Scene {
       GAME_WIDTH,
       GAME_HEIGHT,
       0x06101b,
-      0.86
+      0.88
     );
 
     const panel = this.add.rectangle(
       GAME_WIDTH / 2,
       GAME_HEIGHT / 2,
       900,
-      620,
+      650,
       0x101E2C,
       0.99
     );
 
-    panel.setStrokeStyle(3, BLUE, 1);
+    panel.setStrokeStyle(
+      3,
+      BLUE,
+      1
+    );
 
     const logo = this.add.text(
       GAME_WIDTH / 2,
-      280,
+      255,
       "NMBTC",
       {
         fontFamily: FONT,
@@ -826,7 +1118,7 @@ class KeepItCool extends Phaser.Scene {
 
     const title = this.add.text(
       GAME_WIDTH / 2,
-      350,
+      325,
       "KEEP IT COOL",
       {
         fontFamily: FONT,
@@ -838,62 +1130,59 @@ class KeepItCool extends Phaser.Scene {
 
     const description = this.add.text(
       GAME_WIDTH / 2,
-      420,
-      "Your AI data center is heating up.\nKeep the cooling system running for 60 seconds.",
+      400,
+      "Your AI data center is heating up.\nKeep all three server racks cool for 60 seconds.",
       {
         fontFamily: FONT,
-        fontSize: "21px",
+        fontSize: "20px",
         color: "#D3E0EC",
         align: "center",
         lineSpacing: 12
       }
     ).setOrigin(0.5);
 
-    const pumpInstructions = this.add.text(
+    const instructions = this.add.text(
       GAME_WIDTH / 2,
       515,
-      "CDU PUMP  —  Restores liquid-cooling pressure",
+      "1. SELECT a server rack to monitor it.\n\n" +
+      "2. ACTIVATE COOLING FANS to cool that rack.\n\n" +
+      "3. ACTIVATE CDU PUMP to restore system pressure.\n\n" +
+      "4. WATCH for hotspots and rising temperatures.",
       {
         fontFamily: FONT,
         fontSize: "18px",
-        fontStyle: "bold",
-        color: WHITE
-      }
-    ).setOrigin(0.5);
-
-    const fanInstructions = this.add.text(
-      GAME_WIDTH / 2,
-      558,
-      "COOLING FANS  —  Quickly reduces rack temperatures",
-      {
-        fontFamily: FONT,
-        fontSize: "18px",
-        fontStyle: "bold",
-        color: WHITE
+        color: WHITE,
+        align: "left",
+        lineSpacing: 7
       }
     ).setOrigin(0.5);
 
     const objective = this.add.text(
       GAME_WIDTH / 2,
-      620,
-      "Keep all three server racks below 100°C to win.",
+      655,
+      "Don't let any rack reach 100°C!",
       {
         fontFamily: FONT,
-        fontSize: "18px",
+        fontSize: "19px",
+        fontStyle: "bold",
         color: "#8FC2F1"
       }
     ).setOrigin(0.5);
 
     const startButton = this.add.rectangle(
       GAME_WIDTH / 2,
-      730,
+      755,
       360,
       76,
       BLUE,
       1
     );
 
-    startButton.setStrokeStyle(2, 0x78A9DC, 1);
+    startButton.setStrokeStyle(
+      2,
+      0x78A9DC,
+      1
+    );
 
     startButton.setInteractive({
       useHandCursor: true
@@ -901,7 +1190,7 @@ class KeepItCool extends Phaser.Scene {
 
     const startText = this.add.text(
       GAME_WIDTH / 2,
-      730,
+      755,
       "START CHALLENGE",
       {
         fontFamily: FONT,
@@ -912,11 +1201,17 @@ class KeepItCool extends Phaser.Scene {
     ).setOrigin(0.5);
 
     startButton.on("pointerover", () => {
-      startButton.setFillStyle(0x1768BB, 1);
+      startButton.setFillStyle(
+        0x1768BB,
+        1
+      );
     });
 
     startButton.on("pointerout", () => {
-      startButton.setFillStyle(BLUE, 1);
+      startButton.setFillStyle(
+        BLUE,
+        1
+      );
     });
 
     startButton.on("pointerdown", () => {
@@ -929,8 +1224,7 @@ class KeepItCool extends Phaser.Scene {
       logo,
       title,
       description,
-      pumpInstructions,
-      fanInstructions,
+      instructions,
       objective,
       startButton,
       startText
@@ -945,22 +1239,15 @@ class KeepItCool extends Phaser.Scene {
 
     this.startOverlay.destroy();
 
+    this.resetValues();
+
     this.gameRunning = true;
-    this.gameFinished = false;
-
-    this.timeRemaining = 60;
-    this.score = 0;
-    this.pressure = 68;
-
-    this.temperatures = [66, 70, 68];
-
-    this.pumpCooldown = 0;
-    this.fanCooldown = 0;
-
-    this.pumpBoost = 0;
-    this.fanBoost = 0;
 
     this.updateInterface();
+
+    this.messageText.setText(
+      "SELECT A SERVER RACK TO DIRECT COOLING"
+    );
   }
 
   // ==========================================
@@ -988,7 +1275,6 @@ class KeepItCool extends Phaser.Scene {
       0.88
     );
 
-    // Larger, more evenly spaced result panel.
     const panel = this.add.rectangle(
       GAME_WIDTH / 2,
       GAME_HEIGHT / 2,
@@ -1019,7 +1305,7 @@ class KeepItCool extends Phaser.Scene {
 
     const title = this.add.text(
       GAME_WIDTH / 2,
-      350,
+      355,
       won ? "DATA CENTER SAVED!" : "SYSTEM OVERHEATED",
       {
         fontFamily: FONT,
@@ -1032,7 +1318,7 @@ class KeepItCool extends Phaser.Scene {
 
     const result = this.add.text(
       GAME_WIDTH / 2,
-      420,
+      425,
       won
         ? "You kept the cooling system running."
         : "A server rack reached its critical temperature.",
@@ -1046,7 +1332,7 @@ class KeepItCool extends Phaser.Scene {
 
     const scoreLabel = this.add.text(
       GAME_WIDTH / 2,
-      505,
+      510,
       "FINAL SCORE",
       {
         fontFamily: FONT,
@@ -1077,7 +1363,11 @@ class KeepItCool extends Phaser.Scene {
       1
     );
 
-    button.setStrokeStyle(2, 0x78A9DC, 1);
+    button.setStrokeStyle(
+      2,
+      0x78A9DC,
+      1
+    );
 
     button.setInteractive({
       useHandCursor: true
@@ -1096,16 +1386,31 @@ class KeepItCool extends Phaser.Scene {
     ).setOrigin(0.5);
 
     button.on("pointerover", () => {
-      button.setFillStyle(0x1768BB, 1);
+      button.setFillStyle(
+        0x1768BB,
+        1
+      );
     });
 
     button.on("pointerout", () => {
-      button.setFillStyle(BLUE, 1);
+      button.setFillStyle(
+        BLUE,
+        1
+      );
     });
 
     button.on("pointerdown", () => {
+
       overlay.destroy();
-      this.resetGame();
+
+      this.resetValues();
+
+      this.gameFinished = false;
+      this.gameRunning = false;
+
+      this.updateInterface();
+
+      this.createStartScreen();
     });
 
     overlay.add([
@@ -1119,32 +1424,6 @@ class KeepItCool extends Phaser.Scene {
       button,
       buttonText
     ]);
-  }
-
-  // ==========================================
-  // RESET GAME
-  // ==========================================
-
-  resetGame() {
-
-    this.gameFinished = false;
-    this.gameRunning = false;
-
-    this.timeRemaining = 60;
-    this.score = 0;
-    this.pressure = 68;
-
-    this.temperatures = [66, 70, 68];
-
-    this.pumpCooldown = 0;
-    this.fanCooldown = 0;
-
-    this.pumpBoost = 0;
-    this.fanBoost = 0;
-
-    this.updateInterface();
-
-    this.createStartScreen();
   }
 }
 
