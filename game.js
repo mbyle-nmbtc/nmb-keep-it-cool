@@ -125,96 +125,98 @@ class KeepItCool extends Phaser.Scene {
   // START SCREEN
   // ==========================================
 
-  showStartScreen() {
-    this.startOverlay = this.add.container(0, 0).setDepth(30);
+showStartScreen() {
+  this.startOverlay = this.add.container(0, 0).setDepth(30);
 
-    const panel = this.add.rectangle(
-      960, 565, 900, 610, 0x101B28, 0.96
-    ).setStrokeStyle(3, BLUE);
+  const panel = this.add.rectangle(
+    960, 560, 900, 600, 0x101B28, 0.97
+  ).setStrokeStyle(3, BLUE);
 
-    const title = this.add.text(960, 330, "KEEP IT COOL", {
+  const title = this.add.text(960, 325, "KEEP IT COOL", {
+    fontFamily: FONT,
+    fontSize: "54px",
+    fontStyle: "bold",
+    color: "#FFFFFF",
+    letterSpacing: 2
+  }).setOrigin(0.5);
+
+  const subtitle = this.add.text(
+    960, 395,
+    "AI DATA CENTER COOLING CHALLENGE",
+    {
       fontFamily: FONT,
-      fontSize: "58px",
+      fontSize: "18px",
+      color: "#65A9F2",
+      letterSpacing: 2
+    }
+  ).setOrigin(0.5);
+
+  const instructions = this.add.text(
+    960, 495,
+    "Your cooling system is under pressure.\n\n" +
+    "HOLD the button to increase pressure.\n" +
+    "RELEASE to let pressure decrease.\n\n" +
+    "Keep the gauge in the GREEN zone\n" +
+    "for 60 seconds to stabilize the system.",
+    {
+      fontFamily: FONT,
+      fontSize: "21px",
+      color: "#FFFFFF",
+      align: "center",
+      lineSpacing: 9
+    }
+  ).setOrigin(0.5);
+
+  const safeZone = this.add.text(
+    960, 675,
+    "OPTIMAL PRESSURE: 65–75 PSI",
+    {
+      fontFamily: FONT,
+      fontSize: "19px",
       fontStyle: "bold",
-      color: "#FFFFFF"
-    }).setOrigin(0.5);
+      color: "#39C879",
+      letterSpacing: 1
+    }
+  ).setOrigin(0.5);
 
-    const subtitle = this.add.text(
-      960, 410,
-      "MAINTAIN THE PERFECT PRESSURE",
-      {
-        fontFamily: FONT,
-        fontSize: "23px",
-        color: "#65A9F2",
-        letterSpacing: 2
-      }
-    ).setOrigin(0.5);
+  const startButton = this.add.rectangle(
+    960, 775, 360, 76, BLUE
+  ).setInteractive({ useHandCursor: true });
 
-    const instructions = this.add.text(
-      960, 515,
-      "Your cooling system is under pressure.\n\n" +
-      "HOLD the button to increase pressure.\n" +
-      "RELEASE to let pressure decrease.\n\n" +
-      "Keep the gauge inside the GREEN zone\n" +
-      "for 60 seconds without losing control.",
-      {
-        fontFamily: FONT,
-        fontSize: "23px",
-        color: "#FFFFFF",
-        align: "center",
-        lineSpacing: 13
-      }
-    ).setOrigin(0.5);
+  const startLabel = this.add.text(
+    960, 775, "START CHALLENGE",
+    {
+      fontFamily: FONT,
+      fontSize: "23px",
+      fontStyle: "bold",
+      color: "#FFFFFF",
+      letterSpacing: 1
+    }
+  ).setOrigin(0.5);
 
-    const safeZone = this.add.text(
-      960, 700,
-      "OPERATING RANGE: 65–75 PSI",
-      {
-        fontFamily: FONT,
-        fontSize: "21px",
-        fontStyle: "bold",
-        color: "#39C879"
-      }
-    ).setOrigin(0.5);
+  startButton.on("pointerover", () => {
+    startButton.setFillStyle(BLUE_LIGHT);
+  });
 
-    const startButton = this.add.rectangle(
-      960, 825, 390, 88, BLUE
-    ).setInteractive({ useHandCursor: true });
+  startButton.on("pointerout", () => {
+    startButton.setFillStyle(BLUE);
+  });
 
-    const startLabel = this.add.text(
-      960, 825, "START CHALLENGE",
-      {
-        fontFamily: FONT,
-        fontSize: "25px",
-        fontStyle: "bold",
-        color: "#FFFFFF"
-      }
-    ).setOrigin(0.5);
+  startButton.on("pointerdown", () => {
+    this.startOverlay.destroy();
+    this.startGame();
+  });
 
-    startButton.on("pointerover", () => {
-      startButton.setFillStyle(BLUE_LIGHT);
-    });
-
-    startButton.on("pointerout", () => {
-      startButton.setFillStyle(BLUE);
-    });
-
-    startButton.on("pointerdown", () => {
-      this.startOverlay.destroy();
-      this.startGame();
-    });
-
-    this.startOverlay.add([
-      panel,
-      title,
-      subtitle,
-      instructions,
-      safeZone,
-      startButton,
-      startLabel
-    ]);
-  }
-
+  this.startOverlay.add([
+    panel,
+    title,
+    subtitle,
+    instructions,
+    safeZone,
+    startButton,
+    startLabel
+  ]);
+}
   // ==========================================
   // GAME SETUP
   // ==========================================
@@ -245,50 +247,51 @@ class KeepItCool extends Phaser.Scene {
 createGameInterface() {
   this.gameUI = this.add.container(0, 0).setDepth(15);
 
+  // Shorter main panel
   const panel = this.add.rectangle(
-    960, 565, 1180, 770, 0x101B28, 0.91
+    960, 565, 1180, 650, 0x101B28, 0.88
   ).setStrokeStyle(2, 0x476078);
 
   // Timer
   this.timerLabel = this.add.text(960, 205, "60", {
     fontFamily: FONT,
-    fontSize: "68px",
+    fontSize: "64px",
     fontStyle: "bold",
     color: "#FFFFFF"
   }).setOrigin(0.5);
 
-  this.add.text(960, 275, "SECONDS REMAINING", {
+  this.add.text(960, 270, "SECONDS REMAINING", {
     fontFamily: FONT,
     fontSize: "15px",
     color: "#AFC1D3",
     letterSpacing: 3
   }).setOrigin(0.5);
 
-  // Main pressure reading
-  this.pressureLabel = this.add.text(960, 375, "70.0", {
+  // Pressure reading
+  this.pressureLabel = this.add.text(960, 355, "70.0", {
     fontFamily: FONT,
-    fontSize: "96px",
+    fontSize: "90px",
     fontStyle: "bold",
     color: "#FFFFFF"
   }).setOrigin(0.5);
 
-  this.add.text(960, 455, "PSI", {
+  this.add.text(960, 435, "PSI", {
     fontFamily: FONT,
-    fontSize: "21px",
+    fontSize: "20px",
     color: "#AFC1D3",
     letterSpacing: 4
   }).setOrigin(0.5);
 
-  // Thin centered gauge
+  // Gauge
   this.gaugeGraphics = this.add.graphics();
 
   this.gaugeX = 510;
-  this.gaugeY = 535;
+  this.gaugeY = 505;
   this.gaugeWidth = 900;
   this.gaugeHeight = 18;
 
   this.gaugeMinLabel = this.add.text(
-    this.gaugeX, 570, "0 PSI", {
+    this.gaugeX, 540, "0 PSI", {
       fontFamily: FONT,
       fontSize: "14px",
       color: "#AFC1D3"
@@ -296,7 +299,7 @@ createGameInterface() {
   );
 
   this.gaugeMaxLabel = this.add.text(
-    this.gaugeX + this.gaugeWidth, 570, "100 PSI", {
+    this.gaugeX + this.gaugeWidth, 540, "100 PSI", {
       fontFamily: FONT,
       fontSize: "14px",
       color: "#AFC1D3"
@@ -304,7 +307,7 @@ createGameInterface() {
   ).setOrigin(1, 0);
 
   this.add.text(
-    960, 625, "OPTIMAL OPERATING RANGE  |  65–75 PSI", {
+    960, 590, "OPTIMAL OPERATING RANGE  |  65–75 PSI", {
       fontFamily: FONT,
       fontSize: "17px",
       fontStyle: "bold",
@@ -315,9 +318,9 @@ createGameInterface() {
 
   // Status
   this.statusLabel = this.add.text(
-    960, 685, "SYSTEM PRESSURE STABLE", {
+    960, 645, "SYSTEM PRESSURE STABLE", {
       fontFamily: FONT,
-      fontSize: "19px",
+      fontSize: "18px",
       fontStyle: "bold",
       color: "#39C879",
       letterSpacing: 2
@@ -327,7 +330,7 @@ createGameInterface() {
   this.warningGraphics = this.add.graphics();
 
   this.instructionLabel = this.add.text(
-    960, 1020,
+    960, 1010,
     "HOLD TO INCREASE PRESSURE  •  RELEASE TO DECREASE", {
       fontFamily: FONT,
       fontSize: "16px",
@@ -348,7 +351,6 @@ createGameInterface() {
     this.instructionLabel
   ]);
 
-  // Create button after the panel and place it above everything.
   this.createControlButton();
 }
 
@@ -357,31 +359,29 @@ createGameInterface() {
   // ==========================================
 
 createControlButton() {
-  this.buttonContainer = this.add.container(960, 865)
+  this.buttonContainer = this.add.container(960, 835)
     .setDepth(25);
 
-  // Soft shadow
+  // Shadow
   this.buttonShadow = this.add.circle(
-    0, 10, 112, 0x000000, 0.4
+    0, 9, 105, 0x000000, 0.4
   );
 
-  // Main circular button
+  // Circular button
   this.controlButton = this.add.circle(
-    0, 0, 112, BLUE
-  ).setInteractive(
-    new Phaser.Geom.Circle(0, 0, 112),
-    Phaser.Geom.Circle.Contains
+    0, 0, 105, BLUE
   );
 
-  this.controlButton.input.cursor = "pointer";
+  // Standard interactive hit area
+  this.controlButton.setInteractive({
+    useHandCursor: true
+  });
 
-  // Subtle outer ring
-  this.buttonRing = this.add.circle(
-    0, 0, 120
-  );
+  // Outer ring
+  this.buttonRing = this.add.circle(0, 0, 113);
+  this.buttonRing.setStrokeStyle(4, 0xFFFFFF, 0.4);
 
-  this.buttonRing.setStrokeStyle(4, 0xFFFFFF, 0.35);
-
+  // Button label
   this.buttonLabel = this.add.text(
     0, 0, "PRESS\n& HOLD", {
       fontFamily: FONT,
@@ -416,24 +416,6 @@ createControlButton() {
       this.controlButton.setFillStyle(BLUE);
     }
   });
-}
-
-  setButtonHeld(held) {
-  if (!this.gameActive) return;
-
-  this.buttonHeld = held;
-
-  if (held) {
-    this.controlButton.setFillStyle(0x2679CF);
-    this.buttonRing.setStrokeStyle(5, 0xFFFFFF, 0.8);
-    this.buttonLabel.setText("PUMPING\nPRESSURE");
-    this.buttonContainer.setY(870);
-  } else {
-    this.controlButton.setFillStyle(BLUE);
-    this.buttonRing.setStrokeStyle(4, 0xFFFFFF, 0.35);
-    this.buttonLabel.setText("PRESS\n& HOLD");
-    this.buttonContainer.setY(865);
-  }
 }
   // ==========================================
   // GAME UPDATE
