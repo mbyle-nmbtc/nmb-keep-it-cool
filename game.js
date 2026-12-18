@@ -18,6 +18,7 @@ const RED = 0xE94B4B;
 
 const FONT = "Verdana, sans-serif";
 const GAME_DURATION = 60;
+const LEADERBOARD_KEY = "nmbKeepItCoolLeaderboard";
 
 class KeepItCool extends Phaser.Scene {
 
@@ -247,6 +248,11 @@ class KeepItCool extends Phaser.Scene {
 
   startGame() {
 
+    if (this.endOverlay) {
+      this.endOverlay.destroy();
+      this.endOverlay = null;
+    }
+
     if (this.buttonHitArea) {
       this.buttonHitArea.destroy();
       this.buttonHitArea = null;
@@ -271,6 +277,7 @@ class KeepItCool extends Phaser.Scene {
     this.pressure = 70;
     this.outOfRangeTime = 0;
     this.timeInRange = 0;
+    this.timeInIdealRange = 0;
 
     this.disturbance = 0;
     this.disturbanceTimer = 0;
@@ -286,17 +293,14 @@ class KeepItCool extends Phaser.Scene {
   createGameInterface() {
     this.gameUI = this.add.container(0, 0).setDepth(15);
 
-    // Main panel
     const panel = this.add.rectangle(
       960, 475, 1180, 420, 0x101B28, 0.94
     ).setStrokeStyle(2, 0x52677D);
 
-    // Panel top accent
     const panelAccent = this.add.rectangle(
       960, 266, 1180, 4, BLUE
     );
 
-    // Small panel heading
     const panelHeading = this.add.text(
       960, 295,
       "COOLING SYSTEM MONITOR",
@@ -309,7 +313,6 @@ class KeepItCool extends Phaser.Scene {
       }
     ).setOrigin(0.5);
 
-    // Timer above panel
     this.timerLabel = this.add.text(960, 165, "60", {
       fontFamily: FONT,
       fontSize: "54px",
@@ -326,7 +329,27 @@ class KeepItCool extends Phaser.Scene {
       }
     ).setOrigin(0.5);
 
-    // Pressure reading label
+    // Live score
+    this.liveScoreLabel = this.add.text(
+      1570, 165, "0",
+      {
+        fontFamily: FONT,
+        fontSize: "34px",
+        fontStyle: "bold",
+        color: "#FFFFFF"
+      }
+    ).setOrigin(0.5);
+
+    const liveScoreDescription = this.add.text(
+      1570, 207, "CURRENT SCORE",
+      {
+        fontFamily: FONT,
+        fontSize: "12px",
+        color: "#AFC1D3",
+        letterSpacing: 2
+      }
+    ).setOrigin(0.5);
+
     const pressureHeading = this.add.text(
       960, 345,
       "SYSTEM PRESSURE",
@@ -339,7 +362,6 @@ class KeepItCool extends Phaser.Scene {
       }
     ).setOrigin(0.5);
 
-    // Pressure reading
     this.pressureLabel = this.add.text(960, 415, "70.0", {
       fontFamily: FONT,
       fontSize: "82px",
@@ -354,7 +376,6 @@ class KeepItCool extends Phaser.Scene {
       letterSpacing: 4
     }).setOrigin(0.5);
 
-    // Gauge
     this.gaugeGraphics = this.add.graphics();
 
     this.gaugeX = 510;
@@ -388,7 +409,6 @@ class KeepItCool extends Phaser.Scene {
       }
     ).setOrigin(0.5);
 
-    // Status indicator
     this.statusDot = this.add.circle(
       745, 665, 7, GREEN
     );
@@ -403,11 +423,10 @@ class KeepItCool extends Phaser.Scene {
       }
     ).setOrigin(0.5);
 
-    // Warning countdown
     this.warningGraphics = this.add.graphics();
 
     this.warningCaption = this.add.text(
-      960, 730,
+      960, 695,
       "PRESSURE DEVIATION TIMER",
       {
         fontFamily: FONT,
@@ -417,7 +436,6 @@ class KeepItCool extends Phaser.Scene {
       }
     ).setOrigin(0.5);
 
-    // Instructions below button
     this.instructionLabel = this.add.text(
       960, 1010,
       "HOLD TO INCREASE PRESSURE  •  RELEASE TO DECREASE", {
@@ -434,6 +452,8 @@ class KeepItCool extends Phaser.Scene {
       panelHeading,
       this.timerLabel,
       timerDescription,
+      this.liveScoreLabel,
+      liveScoreDescription,
       pressureHeading,
       this.pressureLabel,
       psiLabel,
@@ -453,7 +473,6 @@ class KeepItCool extends Phaser.Scene {
 
   // ==========================================
   // CONTROL BUTTON
-  // PRESERVED EXACTLY
   // ==========================================
 
   createControlButton() {
@@ -621,9 +640,17 @@ class KeepItCool extends Phaser.Scene {
       this.pressure >= 65 &&
       this.pressure <= 75;
 
+    const idealRange =
+      this.pressure >= 68 &&
+      this.pressure <= 72;
+
     if (inRange) {
       this.outOfRangeTime = 0;
       this.timeInRange += dt;
+
+      if (idealRange) {
+        this.timeInIdealRange += dt;
+      }
 
       this.statusLabel.setText("SYSTEM PRESSURE STABLE");
       this.statusLabel.setColor("#39C879");
@@ -658,6 +685,23 @@ class KeepItCool extends Phaser.Scene {
   }
 
   // ==========================================
+  // SCORING
+  // ==========================================
+
+  calculateScore(success) {
+    const safePoints = this.timeInRange * 100;
+    const idealBonus = this.timeInIdealRange * 40;
+    const completionBonus = success ? 1600 : 0;
+
+    return Math.min(
+      10000,
+      Math.floor(
+        safePoints + idealBonus + completionBonus
+      )
+    );
+  }
+
+  // ==========================================
   // UPDATE DISPLAY
   // ==========================================
 
@@ -674,6 +718,10 @@ class KeepItCool extends Phaser.Scene {
       this.pressure >= 65 &&
       this.pressure <= 75;
 
+    const idealRange =
+      this.pressure >= 68 &&
+      this.pressure <= 72;
+
     const severe =
       this.pressure < 62 ||
       this.pressure > 78;
@@ -684,6 +732,49 @@ class KeepItCool extends Phaser.Scene {
       this.pressureLabel.setColor("#E94B4B");
     } else {
       this.pressureLabel.setColor("#F4C542");
+    }
+
+    // Live score preview
+    const currentScore = Math.floor(
+      this.timeInRange * 100 +
+      this.timeInIdealRange * 40
+    );
+
+    this.liveScoreLabel.setText(
+      currentScore.toLocaleString("en-US")
+    );
+
+    // Subtle ideal-zone pulse
+    if (idealRange) {
+      const pulse = 1 + Math.sin(this.elapsed * 4) * 0.018;
+      this.pressureLabel.setScale(pulse);
+      this.statusDot.setScale(
+        1 + Math.sin(this.elapsed * 4) * 0.25
+      );
+    } else {
+      this.pressureLabel.setScale(1);
+      this.statusDot.setScale(1);
+    }
+
+    // Warning feedback
+    if (this.outOfRangeTime > 0) {
+      const warningPulse =
+        0.65 + Math.sin(this.elapsed * 8) * 0.25;
+
+      this.warningCaption.setAlpha(warningPulse);
+    } else {
+      this.warningCaption.setAlpha(1);
+    }
+
+    // Timer warning under 10 seconds
+    if (this.remaining <= 10) {
+      this.timerLabel.setColor("#F4C542");
+      this.timerLabel.setScale(
+        1 + Math.sin(this.elapsed * 5) * 0.025
+      );
+    } else {
+      this.timerLabel.setColor("#FFFFFF");
+      this.timerLabel.setScale(1);
     }
 
     this.drawGauge();
@@ -704,7 +795,6 @@ class KeepItCool extends Phaser.Scene {
     const w = this.gaugeWidth;
     const h = this.gaugeHeight;
 
-    // Track background
     g.fillStyle(0x293A4A, 1);
     g.fillRoundedRect(x, y, w, h, 8);
 
@@ -764,7 +854,6 @@ class KeepItCool extends Phaser.Scene {
       )
     );
 
-    // Gauge outline
     g.lineStyle(2, WHITE, 0.65);
     g.strokeRoundedRect(x, y, w, h, 8);
 
@@ -797,7 +886,7 @@ class KeepItCool extends Phaser.Scene {
     );
 
     const x = 660;
-    const y = 755;
+    const y = 715;
     const w = 600;
     const h = 8;
 
@@ -805,10 +894,10 @@ class KeepItCool extends Phaser.Scene {
     g.fillRoundedRect(x, y, w, h, 4);
 
     if (progress > 0) {
-      g.fillStyle(
-        progress > 0.65 ? RED : YELLOW,
-        1
-      );
+      const warningColor =
+        progress > 0.65 ? RED : YELLOW;
+
+      g.fillStyle(warningColor, 1);
 
       g.fillRoundedRect(
         x,
@@ -818,6 +907,53 @@ class KeepItCool extends Phaser.Scene {
         4
       );
     }
+  }
+
+  // ==========================================
+  // LEADERBOARD STORAGE
+  // ==========================================
+
+  getLeaderboard() {
+    try {
+      const stored = localStorage.getItem(LEADERBOARD_KEY);
+      const scores = stored ? JSON.parse(stored) : [];
+
+      if (!Array.isArray(scores)) return [];
+
+      return scores
+        .filter(entry =>
+          entry &&
+          typeof entry.initials === "string" &&
+          typeof entry.score === "number"
+        )
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 3);
+
+    } catch (error) {
+      return [];
+    }
+  }
+
+  saveLeaderboard(scores) {
+    try {
+      localStorage.setItem(
+        LEADERBOARD_KEY,
+        JSON.stringify(scores.slice(0, 3))
+      );
+      return true;
+    } catch (error) {
+      console.warn("Unable to save leaderboard:", error);
+      return false;
+    }
+  }
+
+  qualifiesForLeaderboard(score) {
+    const scores = this.getLeaderboard();
+
+    return (
+      scores.length < 3 ||
+      score > scores[scores.length - 1].score
+    );
   }
 
   // ==========================================
@@ -834,133 +970,579 @@ class KeepItCool extends Phaser.Scene {
       this.buttonHitArea.disableInteractive();
     }
 
-    const survived = Math.floor(this.elapsed);
+    this.finalScore = this.calculateScore(success);
+
+    this.finalSuccess = success;
+
+    this.finalSurvived = Math.floor(this.elapsed);
+
+    this.finalAccuracy = Math.round(
+      (this.timeInRange / Math.max(this.elapsed, 1)) * 100
+    );
+
+    this.finalIdealAccuracy = Math.round(
+      (this.timeInIdealRange / Math.max(this.elapsed, 1)) * 100
+    );
+
+    this.qualifies = this.qualifiesForLeaderboard(
+      this.finalScore
+    );
+
+    this.initials = "";
+
+    this.createEndScreen(false);
+  }
+
+  // ==========================================
+  // END SCREEN / LEADERBOARD
+  // ==========================================
+
+  createEndScreen(saved = false) {
+    if (this.endOverlay) {
+      this.endOverlay.destroy();
+    }
 
     this.endOverlay = this.add.container(0, 0)
       .setDepth(50);
 
     const panel = this.add.rectangle(
-      960, 565, 900, 600, 0x101B28, 0.98
+      960, 575, 1380, 900, 0x101B28, 0.98
     ).setStrokeStyle(
       3,
-      success ? GREEN : RED
+      this.finalSuccess ? GREEN : RED
     );
 
     const title = this.add.text(
-      960, 355,
-      success ? "SYSTEM STABILIZED" : "SYSTEM FAILURE",
+      960, 165,
+      this.finalSuccess
+        ? "COOLING SYSTEM STABILIZED"
+        : "SYSTEM FAILURE",
       {
         fontFamily: FONT,
-        fontSize: success ? "43px" : "48px",
+        fontSize: this.finalSuccess ? "40px" : "46px",
         fontStyle: "bold",
-        color: success ? "#39C879" : "#E94B4B"
+        color: this.finalSuccess ? "#39C879" : "#E94B4B",
+        letterSpacing: 1
       }
     ).setOrigin(0.5);
 
     const subtitle = this.add.text(
-      960, 445,
-      success
-        ? "You maintained optimal cooling pressure."
-        : "Pressure remained outside the operating range.",
+      960, 225,
+      this.finalSuccess
+        ? "You maintained control of the cooling system."
+        : this.pressure < 65
+          ? "System pressure dropped below the operating range."
+          : "System pressure exceeded the operating range.",
       {
         fontFamily: FONT,
-        fontSize: "21px",
+        fontSize: "19px",
         color: "#FFFFFF",
         align: "center"
       }
     ).setOrigin(0.5);
 
-    const timeLabel = this.add.text(
-      960, 555,
-      `${survived} SECONDS`,
+    // Final score
+    const scoreDescription = this.add.text(
+      960, 285,
+      "FINAL PERFORMANCE SCORE",
       {
         fontFamily: FONT,
-        fontSize: "54px",
+        fontSize: "15px",
+        fontStyle: "bold",
+        color: "#AFC1D3",
+        letterSpacing: 3
+      }
+    ).setOrigin(0.5);
+
+    const scoreLabel = this.add.text(
+      960, 330,
+      this.finalScore.toLocaleString("en-US"),
+      {
+        fontFamily: FONT,
+        fontSize: "58px",
         fontStyle: "bold",
         color: "#FFFFFF"
       }
     ).setOrigin(0.5);
 
-    const timeDescription = this.add.text(
-      960, 620,
-      "TIME SURVIVED",
+    const stats = this.add.text(
+      960, 390,
+      `${this.finalSurvived} SEC SURVIVED     |     ${this.finalAccuracy}% SAFE ZONE     |     ${this.finalIdealAccuracy}% IDEAL ZONE`,
       {
         fontFamily: FONT,
-        fontSize: "17px",
+        fontSize: "15px",
         color: "#AFC1D3",
+        letterSpacing: 1
+      }
+    ).setOrigin(0.5);
+
+    const leaderboardHeading = this.add.text(
+      960, 445,
+      "TOP 3 OPERATORS",
+      {
+        fontFamily: FONT,
+        fontSize: "22px",
+        fontStyle: "bold",
+        color: "#FFFFFF",
         letterSpacing: 2
       }
     ).setOrigin(0.5);
-
-    const accuracy = Math.round(
-      (this.timeInRange / Math.max(this.elapsed, 1)) * 100
-    );
-
-    const accuracyLabel = this.add.text(
-      960, 685,
-      `TIME IN OPTIMAL RANGE: ${accuracy}%`,
-      {
-        fontFamily: FONT,
-        fontSize: "19px",
-        color: "#39C879"
-      }
-    ).setOrigin(0.5);
-
-    const restartButton = this.add.rectangle(
-      960, 805, 390, 85, BLUE
-    ).setInteractive({
-      useHandCursor: true
-    });
-
-    const restartLabel = this.add.text(
-      960, 805, "PLAY AGAIN",
-      {
-        fontFamily: FONT,
-        fontSize: "25px",
-        fontStyle: "bold",
-        color: "#FFFFFF"
-      }
-    ).setOrigin(0.5);
-
-    restartButton.on("pointerover", () => {
-      restartButton.setFillStyle(BLUE_LIGHT);
-    });
-
-    restartButton.on("pointerout", () => {
-      restartButton.setFillStyle(BLUE);
-    });
-
-    restartButton.on("pointerdown", () => {
-      this.endOverlay.destroy();
-
-      if (this.buttonHitArea) {
-        this.buttonHitArea.destroy();
-        this.buttonHitArea = null;
-      }
-
-      if (this.buttonContainer) {
-        this.buttonContainer.destroy(true);
-        this.buttonContainer = null;
-      }
-
-      if (this.gameUI) {
-        this.gameUI.destroy(true);
-        this.gameUI = null;
-      }
-
-      this.startGame();
-    });
 
     this.endOverlay.add([
       panel,
       title,
       subtitle,
-      timeLabel,
-      timeDescription,
-      accuracyLabel,
-      restartButton,
-      restartLabel
+      scoreDescription,
+      scoreLabel,
+      stats,
+      leaderboardHeading
     ]);
+
+    this.drawLeaderboard();
+
+    if (saved) {
+      const savedLabel = this.add.text(
+        960, 635,
+        "SCORE SAVED TO LEADERBOARD",
+        {
+          fontFamily: FONT,
+          fontSize: "18px",
+          fontStyle: "bold",
+          color: "#39C879",
+          letterSpacing: 1
+        }
+      ).setOrigin(0.5);
+
+      this.endOverlay.add(savedLabel);
+      this.createEndNavigation(900);
+      return;
+    }
+
+    if (this.qualifies) {
+      this.createInitialsKeyboard();
+    } else {
+      const noQualifyLabel = this.add.text(
+        960, 675,
+        "KEEP PLAYING TO EARN A TOP 3 POSITION",
+        {
+          fontFamily: FONT,
+          fontSize: "17px",
+          color: "#AFC1D3",
+          letterSpacing: 1
+        }
+      ).setOrigin(0.5);
+
+      this.endOverlay.add(noQualifyLabel);
+      this.createEndNavigation(790);
+    }
+  }
+
+  // ==========================================
+  // DRAW TOP 3 LEADERBOARD
+  // ==========================================
+
+  drawLeaderboard() {
+    const scores = this.getLeaderboard();
+
+    const rowY = [495, 535, 575];
+
+    for (let i = 0; i < 3; i++) {
+      const entry = scores[i];
+
+      const row = this.add.rectangle(
+        960,
+        rowY[i],
+        650,
+        34,
+        i === 0 ? 0x19344B : 0x172431,
+        0.95
+      );
+
+      const rank = this.add.text(
+        675,
+        rowY[i],
+        `#${i + 1}`,
+        {
+          fontFamily: FONT,
+          fontSize: "17px",
+          fontStyle: "bold",
+          color: i === 0 ? "#F4C542" : "#AFC1D3"
+        }
+      ).setOrigin(0, 0.5);
+
+      const initials = this.add.text(
+        820,
+        rowY[i],
+        entry ? entry.initials : "---",
+        {
+          fontFamily: FONT,
+          fontSize: "17px",
+          fontStyle: "bold",
+          color: "#FFFFFF"
+        }
+      ).setOrigin(0.5);
+
+      const score = this.add.text(
+        1245,
+        rowY[i],
+        entry
+          ? entry.score.toLocaleString("en-US")
+          : "—",
+        {
+          fontFamily: FONT,
+          fontSize: "17px",
+          fontStyle: "bold",
+          color: "#FFFFFF"
+        }
+      ).setOrigin(1, 0.5);
+
+      this.endOverlay.add([
+        row,
+        rank,
+        initials,
+        score
+      ]);
+    }
+  }
+
+  // ==========================================
+  // INITIALS ENTRY
+  // ==========================================
+
+  createInitialsKeyboard() {
+    this.initials = "";
+
+    const entryHeading = this.add.text(
+      960, 625,
+      "NEW HIGH SCORE! ENTER YOUR INITIALS",
+      {
+        fontFamily: FONT,
+        fontSize: "19px",
+        fontStyle: "bold",
+        color: "#39C879",
+        letterSpacing: 1
+      }
+    ).setOrigin(0.5);
+
+    this.initialsDisplay = this.add.text(
+      960, 675,
+      "_   _   _",
+      {
+        fontFamily: FONT,
+        fontSize: "34px",
+        fontStyle: "bold",
+        color: "#FFFFFF",
+        letterSpacing: 8
+      }
+    ).setOrigin(0.5);
+
+    this.keyboardHint = this.add.text(
+      960, 710,
+      "SELECT THREE LETTERS",
+      {
+        fontFamily: FONT,
+        fontSize: "12px",
+        color: "#8FAAC5",
+        letterSpacing: 2
+      }
+    ).setOrigin(0.5);
+
+    this.endOverlay.add([
+      entryHeading,
+      this.initialsDisplay,
+      this.keyboardHint
+    ]);
+
+    this.keyboardContainer = this.add.container(0, 0);
+    this.endOverlay.add(this.keyboardContainer);
+
+    const rows = [
+      { letters: "QWERTYUIOP", y: 750 },
+      { letters: "ASDFGHJKL", y: 802 },
+      { letters: "ZXCVBNM", y: 854 }
+    ];
+
+    const keyWidth = 64;
+    const keyHeight = 42;
+    const gap = 8;
+
+    rows.forEach(row => {
+      const totalWidth =
+        row.letters.length * keyWidth +
+        (row.letters.length - 1) * gap;
+
+      const startX = 960 - totalWidth / 2 + keyWidth / 2;
+
+      [...row.letters].forEach((letter, index) => {
+        const x = startX + index * (keyWidth + gap);
+
+        this.createKeyboardKey(
+          x,
+          row.y,
+          keyWidth,
+          keyHeight,
+          letter,
+          () => this.addInitial(letter)
+        );
+      });
+    });
+
+    // Backspace
+    this.createKeyboardKey(
+      960 + 250,
+      854,
+      112,
+      keyHeight,
+      "DELETE",
+      () => this.deleteInitial()
+    );
+
+    // Submit score
+    this.submitScoreButton = this.add.rectangle(
+      960, 920, 260, 54, BLUE
+    ).setInteractive({
+      useHandCursor: true
+    });
+
+    const submitLabel = this.add.text(
+      960, 920, "SUBMIT SCORE",
+      {
+        fontFamily: FONT,
+        fontSize: "18px",
+        fontStyle: "bold",
+        color: "#FFFFFF",
+        letterSpacing: 1
+      }
+    ).setOrigin(0.5);
+
+    this.submitScoreButton.on("pointerover", () => {
+      this.submitScoreButton.setFillStyle(BLUE_LIGHT);
+    });
+
+    this.submitScoreButton.on("pointerout", () => {
+      this.submitScoreButton.setFillStyle(BLUE);
+    });
+
+    this.submitScoreButton.on("pointerdown", () => {
+      this.submitInitials();
+    });
+
+    this.keyboardContainer.add([
+      this.submitScoreButton,
+      submitLabel
+    ]);
+
+    this.createEndNavigation(990);
+  }
+
+  // ==========================================
+  // KEYBOARD BUTTON
+  // ==========================================
+
+  createKeyboardKey(x, y, width, height, label, callback) {
+    const key = this.add.rectangle(
+      x, y, width, height, 0x26394B
+    ).setStrokeStyle(1, 0x52677D);
+
+    key.setInteractive({
+      useHandCursor: true
+    });
+
+    const text = this.add.text(
+      x, y, label,
+      {
+        fontFamily: FONT,
+        fontSize: label.length > 1 ? "11px" : "17px",
+        fontStyle: "bold",
+        color: "#FFFFFF"
+      }
+    ).setOrigin(0.5);
+
+    key.on("pointerover", () => {
+      key.setFillStyle(BLUE_LIGHT);
+    });
+
+    key.on("pointerout", () => {
+      key.setFillStyle(0x26394B);
+    });
+
+    key.on("pointerdown", () => {
+      callback();
+    });
+
+    this.keyboardContainer.add([
+      key,
+      text
+    ]);
+  }
+
+  // ==========================================
+  // INITIALS INPUT
+  // ==========================================
+
+  addInitial(letter) {
+    if (this.initials.length >= 3) return;
+
+    this.initials += letter;
+    this.updateInitialsDisplay();
+  }
+
+  deleteInitial() {
+    this.initials = this.initials.slice(0, -1);
+    this.updateInitialsDisplay();
+  }
+
+  updateInitialsDisplay() {
+    const slots = [];
+
+    for (let i = 0; i < 3; i++) {
+      slots.push(this.initials[i] || "_");
+    }
+
+    this.initialsDisplay.setText(
+      slots.join("   ")
+    );
+  }
+
+  submitInitials() {
+    if (this.initials.length !== 3) {
+      this.keyboardHint.setText(
+        "PLEASE ENTER ALL THREE INITIALS"
+      );
+      this.keyboardHint.setColor("#F4C542");
+      return;
+    }
+
+    const scores = this.getLeaderboard();
+
+    const newEntry = {
+      initials: this.initials,
+      score: this.finalScore,
+      date: Date.now()
+    };
+
+    scores.push(newEntry);
+
+    scores.sort((a, b) => {
+      if (b.score !== a.score) {
+        return b.score - a.score;
+      }
+
+      return (a.date || 0) - (b.date || 0);
+    });
+
+    const saved = this.saveLeaderboard(scores);
+
+    if (!saved) {
+      this.keyboardHint.setText(
+        "UNABLE TO SAVE SCORE - TRY AGAIN"
+      );
+      this.keyboardHint.setColor("#E94B4B");
+      return;
+    }
+
+    this.qualifies = false;
+    this.createEndScreen(true);
+  }
+
+  // ==========================================
+  // END SCREEN NAVIGATION
+  // ==========================================
+
+  createEndNavigation(y) {
+    const playButton = this.add.rectangle(
+      1090, y, 260, 54, BLUE
+    ).setInteractive({
+      useHandCursor: true
+    });
+
+    const playLabel = this.add.text(
+      1090, y, "PLAY AGAIN",
+      {
+        fontFamily: FONT,
+        fontSize: "17px",
+        fontStyle: "bold",
+        color: "#FFFFFF"
+      }
+    ).setOrigin(0.5);
+
+    playButton.on("pointerover", () => {
+      playButton.setFillStyle(BLUE_LIGHT);
+    });
+
+    playButton.on("pointerout", () => {
+      playButton.setFillStyle(BLUE);
+    });
+
+    playButton.on("pointerdown", () => {
+      this.startGame();
+    });
+
+    const menuButton = this.add.rectangle(
+      790, y, 260, 54, 0x26394B
+    ).setStrokeStyle(1, 0x52677D).setInteractive({
+      useHandCursor: true
+    });
+
+    const menuLabel = this.add.text(
+      790, y, "MAIN MENU",
+      {
+        fontFamily: FONT,
+        fontSize: "17px",
+        fontStyle: "bold",
+        color: "#FFFFFF"
+      }
+    ).setOrigin(0.5);
+
+    menuButton.on("pointerover", () => {
+      menuButton.setFillStyle(0x38536B);
+    });
+
+    menuButton.on("pointerout", () => {
+      menuButton.setFillStyle(0x26394B);
+    });
+
+    menuButton.on("pointerdown", () => {
+      this.returnToMainMenu();
+    });
+
+    this.endOverlay.add([
+      playButton,
+      playLabel,
+      menuButton,
+      menuLabel
+    ]);
+  }
+
+  // ==========================================
+  // RETURN TO MAIN MENU
+  // ==========================================
+
+  returnToMainMenu() {
+    if (this.endOverlay) {
+      this.endOverlay.destroy();
+      this.endOverlay = null;
+    }
+
+    if (this.buttonHitArea) {
+      this.buttonHitArea.destroy();
+      this.buttonHitArea = null;
+    }
+
+    if (this.buttonContainer) {
+      this.buttonContainer.destroy(true);
+      this.buttonContainer = null;
+    }
+
+    if (this.gameUI) {
+      this.gameUI.destroy(true);
+      this.gameUI = null;
+    }
+
+    this.gameActive = false;
+    this.buttonHeld = false;
+
+    this.showStartScreen();
   }
 }
 
