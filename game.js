@@ -242,208 +242,199 @@ class KeepItCool extends Phaser.Scene {
   // GAME INTERFACE
   // ==========================================
 
-  createGameInterface() {
-    this.gameUI = this.add.container(0, 0).setDepth(15);
+createGameInterface() {
+  this.gameUI = this.add.container(0, 0).setDepth(15);
 
-    // Main information panel
+  const panel = this.add.rectangle(
+    960, 565, 1180, 770, 0x101B28, 0.91
+  ).setStrokeStyle(2, 0x476078);
 
-    const panel = this.add.rectangle(
-      960, 565, 1180, 770, 0x101B28, 0.91
-    ).setStrokeStyle(2, 0x476078);
+  // Timer
+  this.timerLabel = this.add.text(960, 205, "60", {
+    fontFamily: FONT,
+    fontSize: "68px",
+    fontStyle: "bold",
+    color: "#FFFFFF"
+  }).setOrigin(0.5);
 
-    // Timer
+  this.add.text(960, 275, "SECONDS REMAINING", {
+    fontFamily: FONT,
+    fontSize: "15px",
+    color: "#AFC1D3",
+    letterSpacing: 3
+  }).setOrigin(0.5);
 
-    this.timerLabel = this.add.text(
-      960, 205, "60",
-      {
-        fontFamily: FONT,
-        fontSize: "76px",
-        fontStyle: "bold",
-        color: "#FFFFFF"
-      }
-    ).setOrigin(0.5);
+  // Main pressure reading
+  this.pressureLabel = this.add.text(960, 375, "70.0", {
+    fontFamily: FONT,
+    fontSize: "96px",
+    fontStyle: "bold",
+    color: "#FFFFFF"
+  }).setOrigin(0.5);
 
-    this.add.text(960, 285, "SECONDS REMAINING", {
+  this.add.text(960, 455, "PSI", {
+    fontFamily: FONT,
+    fontSize: "21px",
+    color: "#AFC1D3",
+    letterSpacing: 4
+  }).setOrigin(0.5);
+
+  // Thin centered gauge
+  this.gaugeGraphics = this.add.graphics();
+
+  this.gaugeX = 510;
+  this.gaugeY = 535;
+  this.gaugeWidth = 900;
+  this.gaugeHeight = 18;
+
+  this.gaugeMinLabel = this.add.text(
+    this.gaugeX, 570, "0 PSI", {
+      fontFamily: FONT,
+      fontSize: "14px",
+      color: "#AFC1D3"
+    }
+  );
+
+  this.gaugeMaxLabel = this.add.text(
+    this.gaugeX + this.gaugeWidth, 570, "100 PSI", {
+      fontFamily: FONT,
+      fontSize: "14px",
+      color: "#AFC1D3"
+    }
+  ).setOrigin(1, 0);
+
+  this.add.text(
+    960, 625, "OPTIMAL OPERATING RANGE  |  65–75 PSI", {
       fontFamily: FONT,
       fontSize: "17px",
-      color: "#AFC1D3",
-      letterSpacing: 2
-    }).setOrigin(0.5);
+      fontStyle: "bold",
+      color: "#39C879",
+      letterSpacing: 1
+    }
+  ).setOrigin(0.5);
 
-    // Pressure reading
-
-    this.pressureLabel = this.add.text(
-      960, 385, "70.0",
-      {
-        fontFamily: FONT,
-        fontSize: "100px",
-        fontStyle: "bold",
-        color: "#FFFFFF"
-      }
-    ).setOrigin(0.5);
-
-    this.add.text(960, 475, "PSI", {
+  // Status
+  this.statusLabel = this.add.text(
+    960, 685, "SYSTEM PRESSURE STABLE", {
       fontFamily: FONT,
-      fontSize: "24px",
-      color: "#AFC1D3",
-      letterSpacing: 3
-    }).setOrigin(0.5);
+      fontSize: "19px",
+      fontStyle: "bold",
+      color: "#39C879",
+      letterSpacing: 2
+    }
+  ).setOrigin(0.5);
 
-    // Gauge
+  this.warningGraphics = this.add.graphics();
 
-    this.gaugeGraphics = this.add.graphics();
+  this.instructionLabel = this.add.text(
+    960, 1020,
+    "HOLD TO INCREASE PRESSURE  •  RELEASE TO DECREASE", {
+      fontFamily: FONT,
+      fontSize: "16px",
+      color: "#FFFFFF",
+      letterSpacing: 1
+    }
+  ).setOrigin(0.5);
 
-    this.gaugeX = 410;
-    this.gaugeY = 545;
-    this.gaugeWidth = 1100;
-    this.gaugeHeight = 34;
+  this.gameUI.add([
+    panel,
+    this.timerLabel,
+    this.pressureLabel,
+    this.gaugeGraphics,
+    this.gaugeMinLabel,
+    this.gaugeMaxLabel,
+    this.statusLabel,
+    this.warningGraphics,
+    this.instructionLabel
+  ]);
 
-    // Gauge labels
-
-    this.gaugeMinLabel = this.add.text(
-      this.gaugeX, 595, "0 PSI",
-      {
-        fontFamily: FONT,
-        fontSize: "17px",
-        color: "#AFC1D3"
-      }
-    );
-
-    this.gaugeMaxLabel = this.add.text(
-      this.gaugeX + this.gaugeWidth, 595, "100 PSI",
-      {
-        fontFamily: FONT,
-        fontSize: "17px",
-        color: "#AFC1D3"
-      }
-    ).setOrigin(1, 0);
-
-    // Operating range label
-
-    this.add.text(
-      960, 650, "OPTIMAL OPERATING RANGE: 65–75 PSI",
-      {
-        fontFamily: FONT,
-        fontSize: "19px",
-        fontStyle: "bold",
-        color: "#39C879",
-        letterSpacing: 1
-      }
-    ).setOrigin(0.5);
-
-    // Status message
-
-    this.statusLabel = this.add.text(
-      960, 710, "SYSTEM PRESSURE STABLE",
-      {
-        fontFamily: FONT,
-        fontSize: "21px",
-        fontStyle: "bold",
-        color: "#39C879",
-        letterSpacing: 2
-      }
-    ).setOrigin(0.5);
-
-    // Warning progress bar
-
-    this.warningGraphics = this.add.graphics();
-
-    // Main button
-
-    this.createControlButton();
-
-    // Instruction
-
-    this.instructionLabel = this.add.text(
-      960, 990,
-      "HOLD TO INCREASE PRESSURE  •  RELEASE TO DECREASE",
-      {
-        fontFamily: FONT,
-        fontSize: "19px",
-        color: "#FFFFFF",
-        letterSpacing: 1
-      }
-    ).setOrigin(0.5);
-
-    this.gameUI.add([
-      panel,
-      this.timerLabel,
-      this.pressureLabel,
-      this.gaugeGraphics,
-      this.gaugeMinLabel,
-      this.gaugeMaxLabel,
-      this.statusLabel,
-      this.warningGraphics,
-      this.instructionLabel
-    ]);
-  }
+  // Create button after the panel and place it above everything.
+  this.createControlButton();
+}
 
   // ==========================================
   // CONTROL BUTTON
   // ==========================================
 
-  createControlButton() {
-    this.buttonContainer = this.add.container(960, 865);
+createControlButton() {
+  this.buttonContainer = this.add.container(960, 865)
+    .setDepth(25);
 
-    this.buttonShadow = this.add.rectangle(
-      0, 10, 440, 110, 0x000000, 0.35
-    );
+  // Soft shadow
+  this.buttonShadow = this.add.circle(
+    0, 10, 112, 0x000000, 0.4
+  );
 
-    this.controlButton = this.add.rectangle(
-      0, 0, 440, 110, BLUE
-    ).setInteractive({ useHandCursor: true });
+  // Main circular button
+  this.controlButton = this.add.circle(
+    0, 0, 112, BLUE
+  ).setInteractive(
+    new Phaser.Geom.Circle(0, 0, 112),
+    Phaser.Geom.Circle.Contains
+  );
 
-    this.buttonLabel = this.add.text(
-      0, 0, "PRESS & HOLD",
-      {
-        fontFamily: FONT,
-        fontSize: "30px",
-        fontStyle: "bold",
-        color: "#FFFFFF",
-        letterSpacing: 2
-      }
-    ).setOrigin(0.5);
+  this.controlButton.input.cursor = "pointer";
 
-    this.buttonContainer.add([
-      this.buttonShadow,
-      this.controlButton,
-      this.buttonLabel
-    ]);
+  // Subtle outer ring
+  this.buttonRing = this.add.circle(
+    0, 0, 120
+  );
 
-    this.controlButton.on("pointerdown", () => {
-      if (!this.gameActive) return;
-      this.setButtonHeld(true);
-    });
+  this.buttonRing.setStrokeStyle(4, 0xFFFFFF, 0.35);
 
-    this.controlButton.on("pointerover", () => {
-      if (!this.buttonHeld) {
-        this.controlButton.setFillStyle(BLUE_LIGHT);
-      }
-    });
+  this.buttonLabel = this.add.text(
+    0, 0, "PRESS\n& HOLD", {
+      fontFamily: FONT,
+      fontSize: "23px",
+      fontStyle: "bold",
+      color: "#FFFFFF",
+      align: "center",
+      lineSpacing: 5
+    }
+  ).setOrigin(0.5);
 
-    this.controlButton.on("pointerout", () => {
-      if (!this.buttonHeld) {
-        this.controlButton.setFillStyle(BLUE);
-      }
-    });
-  }
+  this.buttonContainer.add([
+    this.buttonShadow,
+    this.controlButton,
+    this.buttonRing,
+    this.buttonLabel
+  ]);
+
+  this.controlButton.on("pointerdown", () => {
+    if (!this.gameActive) return;
+    this.setButtonHeld(true);
+  });
+
+  this.controlButton.on("pointerover", () => {
+    if (!this.buttonHeld) {
+      this.controlButton.setFillStyle(BLUE_LIGHT);
+    }
+  });
+
+  this.controlButton.on("pointerout", () => {
+    if (!this.buttonHeld) {
+      this.controlButton.setFillStyle(BLUE);
+    }
+  });
+}
 
   setButtonHeld(held) {
-    if (!this.gameActive) return;
+  if (!this.gameActive) return;
 
-    this.buttonHeld = held;
+  this.buttonHeld = held;
 
-    if (held) {
-      this.controlButton.setFillStyle(0x2679CF);
-      this.buttonLabel.setText("INCREASING PRESSURE");
-      this.buttonContainer.setY(870);
-    } else {
-      this.controlButton.setFillStyle(BLUE);
-      this.buttonLabel.setText("PRESS & HOLD");
-      this.buttonContainer.setY(865);
-    }
+  if (held) {
+    this.controlButton.setFillStyle(0x2679CF);
+    this.buttonRing.setStrokeStyle(5, 0xFFFFFF, 0.8);
+    this.buttonLabel.setText("PUMPING\nPRESSURE");
+    this.buttonContainer.setY(870);
+  } else {
+    this.controlButton.setFillStyle(BLUE);
+    this.buttonRing.setStrokeStyle(4, 0xFFFFFF, 0.35);
+    this.buttonLabel.setText("PRESS\n& HOLD");
+    this.buttonContainer.setY(865);
   }
-
+}
   // ==========================================
   // GAME UPDATE
   // ==========================================
@@ -469,61 +460,60 @@ class KeepItCool extends Phaser.Scene {
   // PRESSURE SIMULATION
   // ==========================================
 
-  updatePressure(dt) {
-    const progress = this.elapsed / GAME_DURATION;
+updatePressure(dt) {
+  const progress = this.elapsed / GAME_DURATION;
 
-    // Player control:
-    // Holding increases pressure.
-    // Releasing allows pressure to fall.
+  // Stronger player control
+  const pumpRate = this.buttonHeld ? 13.5 : -9.5;
 
-    const pumpRate = this.buttonHeld ? 11.5 : -7.5;
+  // Difficulty ramps more noticeably over time
+  const difficulty = 1 + progress * 2.0;
 
-    // Pressure disturbances gradually become stronger.
+  // Continuous pressure fluctuations
+  const waveOne =
+    Math.sin(this.elapsed * 0.75) * 2.8 * difficulty;
 
-    const difficulty = 1 + progress * 1.25;
+  const waveTwo =
+    Math.sin(this.elapsed * 1.8) * 1.5 * difficulty;
 
-    const waveOne =
-      Math.sin(this.elapsed * 0.55) * 2.0 * difficulty;
+  const waveThree =
+    Math.sin(this.elapsed * 2.7) * 0.9 * difficulty;
 
-    const waveTwo =
-      Math.sin(this.elapsed * 1.35) * 1.1 * difficulty;
+  // More frequent pressure disturbances
+  this.disturbanceTimer -= dt;
 
-    const waveThree =
-      Math.sin(this.elapsed * 2.1) * 0.55 * difficulty;
-
-    // Occasional pressure surges and drops.
-
-    this.disturbanceTimer -= dt;
-
-    if (this.disturbanceTimer <= 0) {
-      this.disturbanceTimer = Phaser.Math.FloatBetween(
-        3.5,
-        Math.max(2.0, 6.5 - progress * 3)
-      );
-
-      const intensity = 1 + progress * 1.5;
-
-      this.disturbance = Phaser.Math.FloatBetween(
-        -1,
-        1
-      ) * 3.2 * intensity;
-    }
-
-    this.disturbance *= Math.pow(0.35, dt);
-
-    const environmentalChange =
-      waveOne + waveTwo + waveThree + this.disturbance;
-
-    this.pressure += (
-      pumpRate + environmentalChange
-    ) * dt;
-
-    this.pressure = Phaser.Math.Clamp(
-      this.pressure,
-      0,
-      100
+  if (this.disturbanceTimer <= 0) {
+    this.disturbanceTimer = Phaser.Math.FloatBetween(
+      2.0,
+      Math.max(1.2, 4.5 - progress * 2.5)
     );
+
+    const intensity = 1.5 + progress * 2.0;
+
+    this.disturbance = Phaser.Math.FloatBetween(
+      -1,
+      1
+    ) * 4.5 * intensity;
   }
+
+  this.disturbance *= Math.pow(0.45, dt);
+
+  const environmentalChange =
+    waveOne +
+    waveTwo +
+    waveThree +
+    this.disturbance;
+
+  this.pressure += (
+    pumpRate + environmentalChange
+  ) * dt;
+
+  this.pressure = Phaser.Math.Clamp(
+    this.pressure,
+    0,
+    100
+  );
+}
 
   // ==========================================
   // SAFE ZONE / FAILURE
@@ -648,23 +638,23 @@ class KeepItCool extends Phaser.Scene {
 
     g.fillStyle(WHITE, 1);
     g.fillTriangle(
-      markerX,
-      y - 18,
-      markerX - 13,
-      y - 38,
-      markerX + 13,
-      y - 38
-    );
+  markerX,
+  y - 12,
+  markerX - 9,
+  y - 27,
+  markerX + 9,
+  y - 27
+);
 
-    g.lineStyle(4, WHITE, 1);
-    g.strokeLineShape(
-      new Phaser.Geom.Line(
-        markerX,
-        y - 15,
-        markerX,
-        y + h + 12
-      )
-    );
+g.lineStyle(3, WHITE, 1);
+g.strokeLineShape(
+  new Phaser.Geom.Line(
+    markerX,
+    y - 10,
+    markerX,
+    y + h + 10
+  )
+);
 
     // Gauge outline
 
