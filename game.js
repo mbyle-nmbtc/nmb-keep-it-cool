@@ -202,12 +202,11 @@ class KeepItCool extends Phaser.Scene {
       }
     ).setOrigin(0.5);
 
-    const startButton = this.add.rectangle(
-      960, 785, 360, 76, BLUE
-    ).setInteractive(
-      new Phaser.Geom.Rectangle(-180, -38, 360, 76),
-      Phaser.Geom.Rectangle.Contains
-    );
+const startButton = this.add.rectangle(
+  960, 785, 360, 76, BLUE
+).setInteractive({
+  useHandCursor: true
+});
 
     const startLabel = this.add.text(
       960, 785, "START CHALLENGE",
@@ -820,9 +819,11 @@ class KeepItCool extends Phaser.Scene {
       }
     ).setOrigin(0.5);
 
-    const restartButton = this.add.rectangle(
-      960, 805, 390, 85, BLUE
-    );
+const restartButton = this.add.rectangle(
+  960, 805, 390, 85, BLUE
+).setInteractive({
+  useHandCursor: true
+});
 
     // Exact hitbox matching the visible button dimensions
     restartButton.setInteractive(
